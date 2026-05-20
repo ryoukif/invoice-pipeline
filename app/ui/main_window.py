@@ -20,12 +20,6 @@ from app.services.invoice_service import InvoiceService, InvoiceServiceError
 from app.ui.about import APP_NAME, about_metadata
 from app.ui.invoice_form import InvoiceForm
 from app.ui.i18n import normalize_language, translate
-from app.ui.presets import (
-    INVOICE_PRESETS,
-    TEXT_SNIPPETS,
-    invoice_preset_by_key,
-    text_snippet_by_key,
-)
 from app.ui.settings import UiSettings
 
 
@@ -158,26 +152,6 @@ class MainWindow(QMainWindow):
         self.confirm_finalize_action.setChecked(self.ui_settings.confirm_finalize())
         self.options_menu.addAction(self.confirm_finalize_action)
 
-        self.presets_menu = self.menuBar().addMenu("")
-        self.invoice_presets_menu = self.presets_menu.addMenu("")
-        self.text_snippets_menu = self.presets_menu.addMenu("")
-        self.invoice_preset_actions: dict[str, QAction] = {}
-        self.text_snippet_actions: dict[str, QAction] = {}
-        for preset in INVOICE_PRESETS:
-            action = QAction("", self)
-            action.triggered.connect(
-                lambda checked=False, key=preset.key: self.apply_invoice_preset(key)
-            )
-            self.invoice_preset_actions[preset.key] = action
-            self.invoice_presets_menu.addAction(action)
-        for snippet in TEXT_SNIPPETS:
-            action = QAction("", self)
-            action.triggered.connect(
-                lambda checked=False, key=snippet.key: self.apply_text_snippet(key)
-            )
-            self.text_snippet_actions[snippet.key] = action
-            self.text_snippets_menu.addAction(action)
-
         self.help_menu = self.menuBar().addMenu("")
         self.about_action = QAction("", self)
         self.about_action.triggered.connect(self.show_about_dialog)
@@ -205,13 +179,6 @@ class MainWindow(QMainWindow):
         self.german_action.setText(self.tr_ui("language_german"))
         self.english_action.setText(self.tr_ui("language_english"))
         self.confirm_finalize_action.setText(self.tr_ui("confirm_finalize"))
-        self.presets_menu.setTitle(self.tr_ui("presets_menu"))
-        self.invoice_presets_menu.setTitle(self.tr_ui("presets_invoice_menu"))
-        self.text_snippets_menu.setTitle(self.tr_ui("presets_text_menu"))
-        for preset in INVOICE_PRESETS:
-            self.invoice_preset_actions[preset.key].setText(preset.label(self.language))
-        for snippet in TEXT_SNIPPETS:
-            self.text_snippet_actions[snippet.key].setText(snippet.label(self.language))
         self.help_menu.setTitle(self.tr_ui("help_menu"))
         self.about_action.setText(self.tr_ui("menu_about"))
         self.german_action.setChecked(self.language == "de")
@@ -231,12 +198,6 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.No,
         )
         return answer == QMessageBox.StandardButton.Yes
-
-    def apply_invoice_preset(self, key: str) -> None:
-        self.form.apply_invoice_preset(invoice_preset_by_key(key))
-
-    def apply_text_snippet(self, key: str) -> None:
-        self.form.apply_text_snippet(text_snippet_by_key(key))
 
     def show_about_dialog(self) -> None:
         QMessageBox.about(self, self.tr_ui("about_title"), self.about_text())

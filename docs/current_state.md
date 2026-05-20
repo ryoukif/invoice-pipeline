@@ -21,8 +21,8 @@ This document is the active snapshot of the repository.
   layer used by the CLI.
 - Minimal PyQt6 options menu with DE/EN UI localization, an About dialog, and a
   persisted finalize-confirmation preference.
-- Built-in invoice presets and text snippets for common VAT rates, payment
-  terms, and invoice notes.
+- Built-in tax settings on the invoice page and local payment/note snippets on
+  the payment page.
 - CLI workflows for database initialization, sample draft creation, rendering,
   rendering fallback to TeX, and invoice listing.
 - Neutral e-invoice mapping scaffold in `app/einvoice`.

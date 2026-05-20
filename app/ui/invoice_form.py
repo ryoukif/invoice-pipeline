@@ -18,6 +18,7 @@ from PyQt6.QtWidgets import (
     QLayout,
     QPushButton,
     QPlainTextEdit,
+    QComboBox,
     QSizePolicy,
     QStackedWidget,
     QTableView,
@@ -28,7 +29,15 @@ from PyQt6.QtWidgets import (
 from app.domain.models import Invoice
 from app.ui.i18n import DEFAULT_LANGUAGE, normalize_language, translate
 from app.ui.item_table_model import InvoiceItemTableModel
-from app.ui.presets import InvoicePreset, TextSnippet
+from app.ui.presets import (
+    NOTE_SNIPPETS,
+    PAYMENT_SNIPPETS,
+    TAX_PRESETS,
+    TaxPreset,
+    TextSnippet,
+    note_snippet_by_key,
+    payment_snippet_by_key,
+)
 
 
 class InvoiceForm(QWidget):
@@ -128,16 +137,15 @@ class InvoiceForm(QWidget):
     def clear_errors(self) -> None:
         self.errors.clear()
 
-    def apply_invoice_preset(self, preset: InvoicePreset) -> None:
+    def apply_tax_preset(self, preset: TaxPreset) -> None:
         self.item_model.set_vat_rate_for_all_rows(preset.vat_rate)
-        self.payment_terms_edit.setPlainText(preset.payment_terms)
-        self.notes_edit.setPlainText(preset.notes)
+        self._replace_tax_note(preset.note)
 
-    def apply_text_snippet(self, snippet: TextSnippet) -> None:
-        if snippet.target == "payment_terms":
-            self.payment_terms_edit.setPlainText(snippet.text)
-        else:
-            self.notes_edit.setPlainText(snippet.text)
+    def apply_payment_snippet(self, snippet: TextSnippet) -> None:
+        self.payment_terms_edit.setPlainText(snippet.text)
+
+    def apply_note_snippet(self, snippet: TextSnippet) -> None:
+        self._append_note_once(snippet.text)
 
     def page_titles(self) -> list[str]:
         return [
@@ -161,6 +169,11 @@ class InvoiceForm(QWidget):
         self.payment_terms_label.setText(self.tr_ui("section_payment_terms"))
         self.notes_label.setText(self.tr_ui("section_notes"))
         self.validation_group.setTitle(self.tr_ui("section_validation"))
+        self.payment_snippet_label.setText(self.tr_ui("snippet_payment"))
+        self.note_snippet_label.setText(self.tr_ui("snippet_note"))
+        self.apply_payment_snippet_button.setText(self.tr_ui("snippet_apply"))
+        self.apply_note_snippet_button.setText(self.tr_ui("snippet_apply"))
+        self._refresh_combo_labels()
 
         for label, key in self._field_labels:
             label.setText(self.tr_ui(key))
@@ -194,12 +207,29 @@ class InvoiceForm(QWidget):
         self.service_date_edit.setEnabled(False)
         self.service_date_enabled.toggled.connect(self.service_date_edit.setEnabled)
         self.buyer_reference = QLineEdit()
+        self.tax_preset_combo = QComboBox()
+        self._populate_combo(self.tax_preset_combo, [preset.key for preset in TAX_PRESETS])
+        self.tax_preset_combo.currentIndexChanged.connect(self._tax_preset_selected)
 
         self.payment_terms_edit = QPlainTextEdit()
         self.payment_terms_edit.setPlainText(
-            "Bitte ueberweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen."
+            "Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen."
         )
         self.notes_edit = QPlainTextEdit()
+        self.payment_snippet_combo = QComboBox()
+        self.note_snippet_combo = QComboBox()
+        self._populate_combo(
+            self.payment_snippet_combo,
+            [snippet.key for snippet in PAYMENT_SNIPPETS],
+        )
+        self._populate_combo(
+            self.note_snippet_combo,
+            [snippet.key for snippet in NOTE_SNIPPETS],
+        )
+        self.apply_payment_snippet_button = QPushButton()
+        self.apply_note_snippet_button = QPushButton()
+        self.apply_payment_snippet_button.clicked.connect(self._apply_selected_payment_snippet)
+        self.apply_note_snippet_button.clicked.connect(self._apply_selected_note_snippet)
         self.errors = QPlainTextEdit()
         self.errors.setReadOnly(True)
         self.errors.setMaximumHeight(90)
@@ -268,6 +298,7 @@ class InvoiceForm(QWidget):
         service_date_row.addWidget(self.service_date_edit)
         self._add_form_row(layout, "field_service", service_date_row)
         self._add_form_row(layout, "field_buyer_reference", self.buyer_reference)
+        self._add_form_row(layout, "field_tax", self.tax_preset_combo)
         return layout
 
     def _items_page(self) -> QWidget:
@@ -286,9 +317,21 @@ class InvoiceForm(QWidget):
     def _payment_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
+        payment_snippet_row = QHBoxLayout()
+        self.payment_snippet_label = QLabel()
+        payment_snippet_row.addWidget(self.payment_snippet_label)
+        payment_snippet_row.addWidget(self.payment_snippet_combo, stretch=1)
+        payment_snippet_row.addWidget(self.apply_payment_snippet_button)
+        layout.addLayout(payment_snippet_row)
         self.payment_terms_label = QLabel()
         layout.addWidget(self.payment_terms_label)
         layout.addWidget(self.payment_terms_edit)
+        note_snippet_row = QHBoxLayout()
+        self.note_snippet_label = QLabel()
+        note_snippet_row.addWidget(self.note_snippet_label)
+        note_snippet_row.addWidget(self.note_snippet_combo, stretch=1)
+        note_snippet_row.addWidget(self.apply_note_snippet_button)
+        layout.addLayout(note_snippet_row)
         self.notes_label = QLabel()
         layout.addWidget(self.notes_label)
         layout.addWidget(self.notes_edit)
@@ -298,6 +341,59 @@ class InvoiceForm(QWidget):
         label = QLabel()
         self._field_labels.append((label, key))
         layout.addRow(label, field)
+
+    def _tax_preset_selected(self) -> None:
+        key = self.tax_preset_combo.currentData()
+        if isinstance(key, str):
+            for preset in TAX_PRESETS:
+                if preset.key == key:
+                    self.apply_tax_preset(preset)
+                    return
+
+    def _apply_selected_payment_snippet(self) -> None:
+        key = self.payment_snippet_combo.currentData()
+        if isinstance(key, str):
+            self.apply_payment_snippet(payment_snippet_by_key(key))
+
+    def _apply_selected_note_snippet(self) -> None:
+        key = self.note_snippet_combo.currentData()
+        if isinstance(key, str):
+            self.apply_note_snippet(note_snippet_by_key(key))
+
+    def _append_note_once(self, text: str) -> None:
+        existing = self.notes_edit.toPlainText().strip()
+        if text in existing:
+            return
+        self.notes_edit.setPlainText(f"{existing}\n{text}".strip())
+
+    def _replace_tax_note(self, note: str) -> None:
+        notes = self.notes_edit.toPlainText()
+        for preset in TAX_PRESETS:
+            if preset.note:
+                notes = notes.replace(preset.note, "")
+        cleaned = "\n".join(line.strip() for line in notes.splitlines() if line.strip())
+        self.notes_edit.setPlainText(f"{cleaned}\n{note}".strip() if note else cleaned)
+
+    def _populate_combo(self, combo: QComboBox, keys: list[str]) -> None:
+        for key in keys:
+            combo.addItem(key, key)
+
+    def _refresh_combo_labels(self) -> None:
+        self._set_combo_labels(self.tax_preset_combo, TAX_PRESETS)
+        self._set_combo_labels(self.payment_snippet_combo, PAYMENT_SNIPPETS)
+        self._set_combo_labels(self.note_snippet_combo, NOTE_SNIPPETS)
+
+    def _set_combo_labels(self, combo: QComboBox, values: list[TaxPreset] | list[TextSnippet]) -> None:
+        current_key = combo.currentData()
+        combo.blockSignals(True)
+        combo.clear()
+        current_index = 0
+        for index, value in enumerate(values):
+            combo.addItem(value.label(self.language), value.key)
+            if value.key == current_key:
+                current_index = index
+        combo.setCurrentIndex(current_index)
+        combo.blockSignals(False)
 
 
 def _group(title: str, layout: QLayout) -> QGroupBox:
