@@ -32,6 +32,7 @@ from app.domain.models import Invoice
 from app.ui.i18n import DEFAULT_LANGUAGE, normalize_language, translate
 from app.ui.item_table_model import InvoiceItemTableModel
 from app.ui.presets import (
+    ItemTemplate,
     NOTE_SNIPPETS,
     PAYMENT_SNIPPETS,
     TAX_PRESETS,
@@ -40,6 +41,7 @@ from app.ui.presets import (
     note_snippet_by_key,
     payment_snippet_by_key,
 )
+from app.ui.settings import UiSettings
 
 
 class InvoiceForm(QWidget):
@@ -51,9 +53,14 @@ class InvoiceForm(QWidget):
         "page_payment",
     ]
 
-    def __init__(self, language: str = DEFAULT_LANGUAGE) -> None:
+    def __init__(
+        self,
+        language: str = DEFAULT_LANGUAGE,
+        ui_settings: UiSettings | None = None,
+    ) -> None:
         super().__init__()
         self.language = normalize_language(language)
+        self.ui_settings = ui_settings or UiSettings()
         self.item_model = InvoiceItemTableModel(language=language)
         self._build_ui()
         self.add_item()
@@ -64,29 +71,8 @@ class InvoiceForm(QWidget):
             service_date = self.service_date_edit.date().toPyDate().isoformat()
 
         return {
-            "seller": {
-                "name": self.seller_name.text().strip(),
-                "address": {
-                    "street": self.seller_street.text().strip(),
-                    "postal_code": self.seller_postal_code.text().strip(),
-                    "city": self.seller_city.text().strip(),
-                    "country": self.seller_country.text().strip() or "DE",
-                },
-                "email": self.seller_email.text().strip() or None,
-                "vat_id": self.seller_vat_id.text().strip() or None,
-                "iban": self.seller_iban.text().strip() or None,
-            },
-            "customer": {
-                "name": self.customer_name.text().strip(),
-                "address": {
-                    "street": self.customer_street.text().strip(),
-                    "postal_code": self.customer_postal_code.text().strip(),
-                    "city": self.customer_city.text().strip(),
-                    "country": self.customer_country.text().strip() or "DE",
-                },
-                "email": self.customer_email.text().strip() or None,
-                "vat_id": self.customer_vat_id.text().strip() or None,
-            },
+            "seller": self.seller_data(),
+            "customer": self.customer_data(),
             "issue_date": self.issue_date_edit.date().toPyDate().isoformat(),
             "service_date": service_date,
             "items": self.item_model.items_as_dicts(),
@@ -94,6 +80,33 @@ class InvoiceForm(QWidget):
             "notes": self.notes_edit.toPlainText().strip() or None,
             "buyer_reference": self.buyer_reference.text().strip() or None,
             "currency": self.currency_combo.currentText(),
+        }
+
+    def seller_data(self) -> dict[str, Any]:
+        return {
+            "name": self.seller_name.text().strip(),
+            "address": {
+                "street": self.seller_street.text().strip(),
+                "postal_code": self.seller_postal_code.text().strip(),
+                "city": self.seller_city.text().strip(),
+                "country": self.seller_country.text().strip() or "DE",
+            },
+            "email": self.seller_email.text().strip() or None,
+            "vat_id": self.seller_vat_id.text().strip() or None,
+            "iban": self.seller_iban.text().strip() or None,
+        }
+
+    def customer_data(self) -> dict[str, Any]:
+        return {
+            "name": self.customer_name.text().strip(),
+            "address": {
+                "street": self.customer_street.text().strip(),
+                "postal_code": self.customer_postal_code.text().strip(),
+                "city": self.customer_city.text().strip(),
+                "country": self.customer_country.text().strip() or "DE",
+            },
+            "email": self.customer_email.text().strip() or None,
+            "vat_id": self.customer_vat_id.text().strip() or None,
         }
 
     def set_invoice(self, invoice: Invoice) -> None:
@@ -168,6 +181,14 @@ class InvoiceForm(QWidget):
 
         self.service_date_enabled.setText(self.tr_ui("service_date_enabled"))
         self.item_model.set_language(self.language)
+        self.load_seller_button.setText(self.tr_ui("preset_load"))
+        self.save_seller_button.setText(self.tr_ui("preset_save"))
+        self.load_customer_button.setText(self.tr_ui("preset_load"))
+        self.save_customer_button.setText(self.tr_ui("preset_save"))
+        self.apply_item_template_button.setText(self.tr_ui("template_apply"))
+        self.save_item_template_button.setText(self.tr_ui("template_save"))
+        self.delete_item_template_button.setText(self.tr_ui("template_delete"))
+        self.item_template_label.setText(self.tr_ui("item_template"))
         self.add_item_button.setText(self.tr_ui("item_add"))
         self.remove_item_button.setText(self.tr_ui("item_remove"))
         self.items_title.setText(self.tr_ui("section_items"))
@@ -179,6 +200,8 @@ class InvoiceForm(QWidget):
         self.apply_payment_snippet_button.setText(self.tr_ui("snippet_apply"))
         self.apply_note_snippet_button.setText(self.tr_ui("snippet_apply"))
         self._refresh_combo_labels()
+        self._refresh_party_presets()
+        self._refresh_item_templates()
 
         for label, key in self._field_labels:
             label.setText(self.tr_ui(key))
@@ -195,6 +218,11 @@ class InvoiceForm(QWidget):
         self.seller_email = QLineEdit("rechnung@example.com")
         self.seller_vat_id = QLineEdit("DE123456789")
         self.seller_iban = QLineEdit("")
+        self.seller_preset_combo = QComboBox()
+        self.load_seller_button = QPushButton()
+        self.save_seller_button = QPushButton()
+        self.load_seller_button.clicked.connect(self._load_selected_seller)
+        self.save_seller_button.clicked.connect(self._save_current_seller)
 
         self.customer_name = QLineEdit()
         self.customer_street = QLineEdit()
@@ -203,6 +231,11 @@ class InvoiceForm(QWidget):
         self.customer_country = QLineEdit("DE")
         self.customer_email = QLineEdit()
         self.customer_vat_id = QLineEdit()
+        self.customer_preset_combo = QComboBox()
+        self.load_customer_button = QPushButton()
+        self.save_customer_button = QPushButton()
+        self.load_customer_button.clicked.connect(self._load_selected_customer)
+        self.save_customer_button.clicked.connect(self._save_current_customer)
 
         self.issue_date_edit = QDateEdit(QDate.currentDate())
         self.issue_date_edit.setCalendarPopup(True)
@@ -247,6 +280,13 @@ class InvoiceForm(QWidget):
         self.items_view.setItemDelegateForColumn(0, self.item_type_delegate)
         self.items_view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
         self.items_view.horizontalHeader().setStretchLastSection(True)
+        self.item_template_combo = QComboBox()
+        self.apply_item_template_button = QPushButton()
+        self.save_item_template_button = QPushButton()
+        self.delete_item_template_button = QPushButton()
+        self.apply_item_template_button.clicked.connect(self._apply_selected_item_template)
+        self.save_item_template_button.clicked.connect(self._save_selected_item_template)
+        self.delete_item_template_button.clicked.connect(self._delete_selected_item_template)
         self.add_item_button = QPushButton("Position hinzufuegen")
         self.remove_item_button = QPushButton("Position entfernen")
         self.add_item_button.clicked.connect(self.add_item)
@@ -278,6 +318,11 @@ class InvoiceForm(QWidget):
     def _seller_layout(self) -> QFormLayout:
         layout = QFormLayout()
         self._field_labels: list[tuple[QLabel, str]] = []
+        preset_row = QHBoxLayout()
+        preset_row.addWidget(self.seller_preset_combo, stretch=1)
+        preset_row.addWidget(self.load_seller_button)
+        preset_row.addWidget(self.save_seller_button)
+        self._add_form_row(layout, "field_preset", preset_row)
         self._add_form_row(layout, "field_name", self.seller_name)
         self._add_form_row(layout, "field_street", self.seller_street)
         self._add_form_row(layout, "field_postal_code", self.seller_postal_code)
@@ -290,6 +335,11 @@ class InvoiceForm(QWidget):
 
     def _customer_layout(self) -> QFormLayout:
         layout = QFormLayout()
+        preset_row = QHBoxLayout()
+        preset_row.addWidget(self.customer_preset_combo, stretch=1)
+        preset_row.addWidget(self.load_customer_button)
+        preset_row.addWidget(self.save_customer_button)
+        self._add_form_row(layout, "field_preset", preset_row)
         self._add_form_row(layout, "field_name", self.customer_name)
         self._add_form_row(layout, "field_street", self.customer_street)
         self._add_form_row(layout, "field_postal_code", self.customer_postal_code)
@@ -316,6 +366,14 @@ class InvoiceForm(QWidget):
         layout = QVBoxLayout(page)
         self.items_title = QLabel()
         layout.addWidget(self.items_title)
+        template_row = QHBoxLayout()
+        self.item_template_label = QLabel()
+        template_row.addWidget(self.item_template_label)
+        template_row.addWidget(self.item_template_combo, stretch=1)
+        template_row.addWidget(self.apply_item_template_button)
+        template_row.addWidget(self.save_item_template_button)
+        template_row.addWidget(self.delete_item_template_button)
+        layout.addLayout(template_row)
         layout.addWidget(self.items_view, stretch=1)
         item_buttons = QHBoxLayout()
         item_buttons.addWidget(self.add_item_button)
@@ -370,6 +428,93 @@ class InvoiceForm(QWidget):
         if isinstance(key, str):
             self.apply_note_snippet(note_snippet_by_key(key))
 
+    def _save_current_seller(self) -> None:
+        self.ui_settings.save_seller_preset(self.seller_data())
+        self._refresh_party_presets()
+
+    def _load_selected_seller(self) -> None:
+        data = self.seller_preset_combo.currentData()
+        if isinstance(data, dict):
+            self._apply_seller_data(data)
+
+    def _save_current_customer(self) -> None:
+        self.ui_settings.save_customer_preset(self.customer_data())
+        self._refresh_party_presets()
+
+    def _load_selected_customer(self) -> None:
+        data = self.customer_preset_combo.currentData()
+        if isinstance(data, dict):
+            self._apply_customer_data(data)
+
+    def _apply_selected_item_template(self) -> None:
+        template = self._selected_item_template()
+        if template is None:
+            return
+        self.item_model.set_row_values(self._target_item_row(), _item_template_values(template))
+
+    def _save_selected_item_template(self) -> None:
+        values = self.item_model.row_as_dict(self._target_item_row())
+        if values is None or not values["description"].strip():
+            return
+        template = ItemTemplate(
+            key=f"custom_{_slug(values['description'])}",
+            label=f"{values['description']} {values['unit_price']} {self.currency_combo.currentText()}",
+            item_type=values["item_type"],
+            description=values["description"],
+            quantity=values["quantity"],
+            unit=values["unit"],
+            unit_price=values["unit_price"],
+            vat_rate=values["vat_rate"],
+        )
+        self.ui_settings.save_item_template(template)
+        self._refresh_item_templates(template.key)
+
+    def _delete_selected_item_template(self) -> None:
+        key = self.item_template_combo.currentData()
+        if isinstance(key, str):
+            self.ui_settings.delete_item_template(key)
+            self._refresh_item_templates()
+
+    def _apply_seller_data(self, data: dict[str, Any]) -> None:
+        address = data.get("address", {})
+        self.seller_name.setText(str(data.get("name", "")))
+        if isinstance(address, dict):
+            self.seller_street.setText(str(address.get("street", "")))
+            self.seller_postal_code.setText(str(address.get("postal_code", "")))
+            self.seller_city.setText(str(address.get("city", "")))
+            self.seller_country.setText(str(address.get("country", "DE")))
+        self.seller_email.setText(str(data.get("email") or ""))
+        self.seller_vat_id.setText(str(data.get("vat_id") or ""))
+        self.seller_iban.setText(str(data.get("iban") or ""))
+
+    def _apply_customer_data(self, data: dict[str, Any]) -> None:
+        address = data.get("address", {})
+        self.customer_name.setText(str(data.get("name", "")))
+        if isinstance(address, dict):
+            self.customer_street.setText(str(address.get("street", "")))
+            self.customer_postal_code.setText(str(address.get("postal_code", "")))
+            self.customer_city.setText(str(address.get("city", "")))
+            self.customer_country.setText(str(address.get("country", "DE")))
+        self.customer_email.setText(str(data.get("email") or ""))
+        self.customer_vat_id.setText(str(data.get("vat_id") or ""))
+
+    def _target_item_row(self) -> int:
+        selection = self.items_view.selectionModel()
+        if selection is not None and selection.hasSelection():
+            return selection.selectedRows()[0].row()
+        if self.item_model.rowCount() == 0:
+            self.add_item()
+        return max(self.item_model.rowCount() - 1, 0)
+
+    def _selected_item_template(self) -> ItemTemplate | None:
+        key = self.item_template_combo.currentData()
+        if not isinstance(key, str):
+            return None
+        for template in self.ui_settings.item_templates():
+            if template.key == key:
+                return template
+        return None
+
     def _append_note_once(self, text: str) -> None:
         existing = self.notes_edit.toPlainText().strip()
         if text in existing:
@@ -393,6 +538,22 @@ class InvoiceForm(QWidget):
         self._set_combo_labels(self.payment_snippet_combo, PAYMENT_SNIPPETS)
         self._set_combo_labels(self.note_snippet_combo, NOTE_SNIPPETS)
 
+    def _refresh_party_presets(self) -> None:
+        self._set_party_combo(self.seller_preset_combo, self.ui_settings.seller_presets())
+        self._set_party_combo(self.customer_preset_combo, self.ui_settings.customer_presets())
+
+    def _refresh_item_templates(self, current_key: str | None = None) -> None:
+        current_key = current_key or self.item_template_combo.currentData()
+        self.item_template_combo.blockSignals(True)
+        self.item_template_combo.clear()
+        current_index = 0
+        for index, template in enumerate(self.ui_settings.item_templates()):
+            self.item_template_combo.addItem(template.label, template.key)
+            if template.key == current_key:
+                current_index = index
+        self.item_template_combo.setCurrentIndex(current_index)
+        self.item_template_combo.blockSignals(False)
+
     def _set_combo_labels(self, combo: QComboBox, values: list[TaxPreset] | list[TextSnippet]) -> None:
         current_key = combo.currentData()
         combo.blockSignals(True)
@@ -403,6 +564,24 @@ class InvoiceForm(QWidget):
             if value.key == current_key:
                 current_index = index
         combo.setCurrentIndex(current_index)
+        combo.blockSignals(False)
+
+    def _set_party_combo(self, combo: QComboBox, values: list[dict[str, Any]]) -> None:
+        current_name = ""
+        current_data = combo.currentData()
+        if isinstance(current_data, dict):
+            current_name = str(current_data.get("name", ""))
+        combo.blockSignals(True)
+        combo.clear()
+        current_index = 0
+        for index, value in enumerate(values):
+            name = str(value.get("name", "")).strip()
+            if not name:
+                continue
+            combo.addItem(name, value)
+            if name == current_name:
+                current_index = index
+        combo.setCurrentIndex(current_index if combo.count() else -1)
         combo.blockSignals(False)
 
 
@@ -426,6 +605,21 @@ def _widget_layout(widget: QWidget) -> QVBoxLayout:
 
 def _qdate(value: date) -> QDate:
     return QDate(value.year, value.month, value.day)
+
+
+def _item_template_values(template: ItemTemplate) -> dict[str, str]:
+    return {
+        "item_type": template.item_type,
+        "description": template.description,
+        "quantity": template.quantity,
+        "unit": template.unit,
+        "unit_price": template.unit_price,
+        "vat_rate": template.vat_rate,
+    }
+
+
+def _slug(value: str) -> str:
+    return "_".join(value.lower().split()) or "item"
 
 
 class _ItemTypeDelegate(QStyledItemDelegate):

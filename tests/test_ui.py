@@ -18,7 +18,7 @@ from app.domain.models import Invoice, InvoiceStatus
 from app.services.invoice_service import InvoiceServiceError
 from app.ui.invoice_form import InvoiceForm
 from app.ui.item_table_model import InvoiceItemTableModel
-from app.ui.main_window import MainWindow, _messages_from_exception
+from app.ui.main_window import InvoiceBrowserDialog, MainWindow, _messages_from_exception
 from app.ui.presets import note_snippet_by_key, payment_snippet_by_key, tax_preset_by_key
 from app.ui.settings import UiSettings
 
@@ -84,6 +84,17 @@ def test_item_table_model_calculates_totals_before_description(qt_app: QApplicat
 
     assert model.data(model.index(0, 6), Qt.ItemDataRole.DisplayRole) == "300.00"
     assert model.data(model.index(0, 7), Qt.ItemDataRole.DisplayRole) == "357.00"
+
+
+def test_item_table_model_sets_unit_from_item_type(qt_app: QApplication) -> None:
+    model = InvoiceItemTableModel()
+    model.add_empty_row()
+
+    model.setData(model.index(0, 0), "Ware")
+    assert model.data(model.index(0, 3), Qt.ItemDataRole.DisplayRole) == "Stk."
+
+    model.setData(model.index(0, 0), "Dienstleistung")
+    assert model.data(model.index(0, 3), Qt.ItemDataRole.DisplayRole) == "h"
 
 
 def test_invoice_form_collects_invoice_data(qt_app: QApplication) -> None:
@@ -184,6 +195,40 @@ def test_invoice_form_applies_payment_and_note_snippets(qt_app: QApplication) ->
     assert "Rückfragen" in form.notes_edit.toPlainText()
 
 
+def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> None:
+    settings = make_ui_settings()
+    form = InvoiceForm(ui_settings=settings)
+    form.customer_name.setText("Neue Kundin")
+    form.customer_street.setText("Neue Straße 1")
+    form.customer_postal_code.setText("10115")
+    form.customer_city.setText("Berlin")
+
+    form.save_customer_button.click()
+    form.customer_name.clear()
+    form.customer_street.clear()
+    form.load_customer_button.click()
+
+    assert form.customer_name.text() == "Neue Kundin"
+    assert form.customer_street.text() == "Neue Straße 1"
+
+
+def test_invoice_form_applies_and_saves_item_templates(qt_app: QApplication) -> None:
+    settings = make_ui_settings()
+    form = InvoiceForm(ui_settings=settings)
+
+    form.item_template_combo.setCurrentIndex(form.item_template_combo.findData("sketch_sw"))
+    form.apply_item_template_button.click()
+
+    assert form.item_model.data(form.item_model.index(0, 1), Qt.ItemDataRole.DisplayRole) == "Sketch s/w"
+    assert form.item_model.data(form.item_model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "15.00"
+
+    form.item_model.setData(form.item_model.index(0, 1), "Farbskizze")
+    form.item_model.setData(form.item_model.index(0, 4), "25.00")
+    form.save_item_template_button.click()
+
+    assert any(template.description == "Farbskizze" for template in settings.item_templates())
+
+
 def test_invoice_form_tax_combo_applies_immediately_and_notes_once(qt_app: QApplication) -> None:
     form = InvoiceForm()
     form.item_model.setData(form.item_model.index(0, 1), "Beratung")
@@ -217,7 +262,7 @@ def test_main_window_save_preview_and_finalize_call_service(qt_app: QApplication
 def test_main_window_owns_workflow_actions(qt_app: QApplication) -> None:
     window = MainWindow(service=FakeInvoiceService(), ui_settings=make_ui_settings())
 
-    assert window.load_draft_button.text() == "Rechnung laden"
+    assert window.load_draft_button.text() == "Rechnungen öffnen"
     assert window.save_draft_button.text() == "Entwurf speichern"
     assert window.preview_button.text() == "PDF-Vorschau erzeugen"
     assert window.finalize_button.text() == "Finalisieren"
@@ -311,6 +356,22 @@ def test_main_window_explains_missing_line_item_description(qt_app: QApplication
     assert messages == ["Position 1: Beschreibung fehlt."]
 
 
+def test_invoice_browser_lists_invoice_numbers(qt_app: QApplication) -> None:
+    record = SimpleNamespace(
+        id=5,
+        invoice_number="2026-0001",
+        status=InvoiceStatus.FINAL,
+        customer_name="Muster GmbH",
+        issue_date="2026-05-20",
+        currency="EUR",
+        archive_path="output/2026/2026-0001_muster_gmbh",
+    )
+    dialog = InvoiceBrowserDialog([record], "de")
+
+    assert dialog.table.item(0, 1).text() == "2026-0001"
+    assert dialog.selected_invoice_id() == 5
+
+
 def test_ui_modules_do_not_import_storage_or_rendering_internals() -> None:
     ui_dir = Path("app") / "ui"
     forbidden = ("sqlite3", "jinja2", "subprocess", "app.storage", "app.rendering")
@@ -345,3 +406,11 @@ class FakeInvoiceService:
             snapshot=SimpleNamespace(invoice=SimpleNamespace(invoice_number="2026-0001")),
             pdf_path=Path("output") / "2026-0001.pdf",
         )
+
+    def list_invoices(self) -> list[object]:
+        self.calls.append("list_invoices")
+        return []
+
+    def load_invoice(self, invoice_id: int) -> object:
+        self.calls.append("load_invoice")
+        return {"invoice_id": invoice_id}

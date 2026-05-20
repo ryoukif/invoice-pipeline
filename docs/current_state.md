@@ -25,6 +25,9 @@ This document is the active snapshot of the repository.
   the payment page.
 - Line-item entry supports service and goods positions, shows net and gross
   line totals, and uses a currency dropdown for the invoice currency.
+- The UI can persist seller/customer presets, apply editable line-item
+  templates, and browse saved invoices with visible invoice numbers instead of
+  relying on manual invoice IDs only.
 - CLI workflows for database initialization, sample draft creation, rendering,
   rendering fallback to TeX, and invoice listing.
 - Neutral e-invoice mapping scaffold in `app/einvoice`.

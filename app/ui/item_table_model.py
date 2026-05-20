@@ -12,6 +12,11 @@ from app.domain.models import InvoiceItem
 from app.domain.money import quantize_money
 from app.ui.i18n import DEFAULT_LANGUAGE, translate
 
+DEFAULT_UNITS_BY_TYPE = {
+    "service": "h",
+    "goods": "Stk.",
+}
+
 
 @dataclass
 class InvoiceItemRow:
@@ -127,9 +132,15 @@ class InvoiceItemTableModel(QAbstractTableModel):
 
         row = self._rows[index.row()]
         text = str(value)
+        changed_from = index
+        changed_to = index
         match index.column():
             case 0:
+                previous_type = row.item_type
                 row.item_type = _normalize_item_type(text)
+                if row.item_type != previous_type and row.unit.strip() in {"", *DEFAULT_UNITS_BY_TYPE.values()}:
+                    row.unit = DEFAULT_UNITS_BY_TYPE[row.item_type]
+                    changed_to = self.index(index.row(), 3)
             case 1:
                 row.description = text
             case 2:
@@ -140,7 +151,7 @@ class InvoiceItemTableModel(QAbstractTableModel):
                 row.unit_price = text
             case 5:
                 row.vat_rate = text
-        self.dataChanged.emit(index, index, [role])
+        self.dataChanged.emit(changed_from, changed_to, [role])
         net_index = self.index(index.row(), 6)
         gross_index = self.index(index.row(), 7)
         self.dataChanged.emit(net_index, gross_index, [Qt.ItemDataRole.DisplayRole])
@@ -163,6 +174,24 @@ class InvoiceItemTableModel(QAbstractTableModel):
         self.beginResetModel()
         self._rows = [InvoiceItemRow.from_item(item) for item in items]
         self.endResetModel()
+
+    def set_row_values(self, row_index: int, values: dict[str, str]) -> None:
+        if row_index < 0:
+            return
+        while row_index >= len(self._rows):
+            self.add_empty_row()
+        row = self._rows[row_index]
+        row.item_type = _normalize_item_type(values.get("item_type", row.item_type))
+        row.description = values.get("description", row.description)
+        row.quantity = values.get("quantity", row.quantity)
+        row.unit = values.get("unit", row.unit or DEFAULT_UNITS_BY_TYPE[row.item_type])
+        row.unit_price = values.get("unit_price", row.unit_price)
+        row.vat_rate = values.get("vat_rate", row.vat_rate)
+        self.dataChanged.emit(
+            self.index(row_index, 0),
+            self.index(row_index, self.columnCount() - 1),
+            [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole],
+        )
 
     def set_language(self, language: str) -> None:
         self.language = language
@@ -191,6 +220,11 @@ class InvoiceItemTableModel(QAbstractTableModel):
 
     def items_as_dicts(self) -> list[dict[str, str]]:
         return [row.to_dict() for row in self._rows if not row.is_blank()]
+
+    def row_as_dict(self, row_index: int) -> dict[str, str] | None:
+        if row_index < 0 or row_index >= len(self._rows):
+            return None
+        return self._rows[row_index].to_dict()
 
     def _value_for(self, row: InvoiceItemRow, column: int) -> str:
         match column:

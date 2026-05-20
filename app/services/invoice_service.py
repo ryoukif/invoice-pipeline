@@ -79,6 +79,12 @@ class InvoiceService:
             raise InvoiceServiceError("Only draft invoices can be loaded for editing")
         return record.snapshot.invoice
 
+    def load_invoice(self, invoice_id: int) -> Invoice:
+        return self._require_record(invoice_id).snapshot.invoice
+
+    def list_invoices(self) -> list[InvoiceRecord]:
+        return self.repository.list_all()
+
     def finalize_invoice(self, draft_invoice: Invoice) -> FinalizedInvoice:
         if draft_invoice.status is not InvoiceStatus.DRAFT:
             raise InvoiceServiceError("Only draft invoices can be finalized")

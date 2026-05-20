@@ -99,6 +99,19 @@ def test_create_and_save_and_load_draft() -> None:
     assert loaded.customer.name == "Muster GmbH & Co. KG"
 
 
+def test_list_and_load_invoice_records() -> None:
+    root = make_test_dir()
+    service = make_service(root)
+    draft = service.create_draft(sample_invoice_data())
+    invoice_id = service.save_draft(draft)
+
+    records = service.list_invoices()
+    loaded = service.load_invoice(invoice_id)
+
+    assert [record.id for record in records] == [invoice_id]
+    assert loaded.customer.name == "Muster GmbH & Co. KG"
+
+
 def test_save_draft_rejects_final_invoice() -> None:
     service = make_service(make_test_dir())
     final_invoice = Invoice.model_validate(

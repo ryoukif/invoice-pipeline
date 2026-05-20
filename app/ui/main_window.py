@@ -4,13 +4,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QHeaderView,
     QHBoxLayout,
-    QInputDialog,
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -33,7 +38,7 @@ class MainWindow(QMainWindow):
         self.service = service or InvoiceService.from_paths()
         self.ui_settings = ui_settings or UiSettings()
         self.language = self.ui_settings.language()
-        self.form = InvoiceForm(language=self.language)
+        self.form = InvoiceForm(language=self.language, ui_settings=self.ui_settings)
         self.load_draft_button = QPushButton()
         self.save_draft_button = QPushButton()
         self.preview_button = QPushButton()
@@ -89,20 +94,26 @@ class MainWindow(QMainWindow):
         )
 
     def load_draft(self) -> None:
-        invoice_id, accepted = QInputDialog.getInt(
-            self,
-            self.tr_ui("dialog_load_draft_title"),
-            self.tr_ui("dialog_load_draft_prompt"),
-            min=1,
-        )
-        if not accepted:
+        records = self.service.list_invoices()
+        if not records:
+            QMessageBox.information(
+                self,
+                self.tr_ui("dialog_invoice_browser_title"),
+                self.tr_ui("dialog_invoice_browser_empty"),
+            )
+            return
+        dialog = InvoiceBrowserDialog(records, self.language, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        invoice_id = dialog.selected_invoice_id()
+        if invoice_id is None:
             return
         try:
-            draft = self.service.load_draft(invoice_id)
+            invoice = self.service.load_invoice(invoice_id)
         except InvoiceServiceError as exc:
             self._show_error(exc)
             return
-        self.form.set_invoice(draft)
+        self.form.set_invoice(invoice)
         self.form.clear_errors()
 
     def _connect_actions(self) -> None:
@@ -213,6 +224,78 @@ class MainWindow(QMainWindow):
                 f"{self.tr_ui('about_qt')}: {metadata['qt']} / PyQt {metadata['pyqt']}",
             ]
         )
+
+
+class InvoiceBrowserDialog(QDialog):
+    HEADER_KEYS = [
+        "browser_header_id",
+        "browser_header_number",
+        "browser_header_status",
+        "browser_header_customer",
+        "browser_header_date",
+        "browser_header_currency",
+        "browser_header_archive",
+    ]
+
+    def __init__(self, records: list[object], language: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.records = records
+        self.language = language
+        self.setWindowTitle(translate(language, "dialog_invoice_browser_title"))
+        self.resize(900, 420)
+
+        self.table = QTableWidget(len(records), len(self.HEADER_KEYS))
+        self.table.setHorizontalHeaderLabels([translate(language, key) for key in self.HEADER_KEYS])
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.doubleClicked.connect(self.accept)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        self._fill_table()
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel,
+            parent=self,
+        )
+        self.load_button = buttons.addButton(
+            translate(language, "dialog_invoice_browser_load"),
+            QDialogButtonBox.ButtonRole.AcceptRole,
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.table)
+        layout.addWidget(buttons)
+        if records:
+            self.table.selectRow(0)
+
+    def selected_invoice_id(self) -> int | None:
+        rows = self.table.selectionModel().selectedRows()
+        if not rows:
+            return None
+        value = self.table.item(rows[0].row(), 0).data(Qt.ItemDataRole.UserRole)
+        return int(value) if value is not None else None
+
+    def _fill_table(self) -> None:
+        for row, record in enumerate(self.records):
+            values = [
+                str(record.id),
+                record.invoice_number or "-",
+                record.status.value,
+                record.customer_name,
+                record.issue_date,
+                record.currency,
+                record.archive_path or "",
+            ]
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, record.id)
+                self.table.setItem(row, column, item)
 
 
 def _messages_from_exception(exc: Exception) -> list[str]:
