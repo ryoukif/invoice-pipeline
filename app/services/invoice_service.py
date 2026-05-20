@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
@@ -18,6 +19,7 @@ from app.storage.repositories import (
 )
 
 NumberAllocator = Callable[[Path, int], str]
+SMALL_INVOICE_LIMIT = Decimal("250.00")
 
 
 class InvoiceServiceError(RuntimeError):
@@ -66,7 +68,9 @@ class InvoiceService:
         payload = dict(data)
         payload["status"] = InvoiceStatus.DRAFT.value
         payload["invoice_number"] = None
-        return Invoice.model_validate(payload)
+        invoice = Invoice.model_validate(payload)
+        _validate_seller_tax_number(invoice)
+        return invoice
 
     def save_draft(self, invoice: Invoice) -> int:
         if invoice.status is not InvoiceStatus.DRAFT:
@@ -222,3 +226,14 @@ def _replace_invoice_state(
     data["status"] = status.value
     data["invoice_number"] = invoice_number
     return Invoice.model_validate(data)
+
+
+def _validate_seller_tax_number(invoice: Invoice) -> None:
+    if invoice.currency != "EUR" or invoice.totals.gross <= SMALL_INVOICE_LIMIT:
+        return
+    if invoice.seller.tax_id:
+        return
+    raise InvoiceServiceError(
+        "Die Steuer-Nr. des Verkäufers ist für Rechnungen über 250 EUR "
+        "erforderlich. Bitte im Verkäufer-Fenster die Steuer-Nr. eintragen."
+    )

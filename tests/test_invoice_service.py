@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
@@ -34,6 +35,7 @@ def sample_invoice_data() -> dict[str, object]:
                 "city": "Musterstadt",
                 "country": "DE",
             },
+            "tax_id": "12/345/67890",
             "vat_id": "DE123456789",
         },
         "customer": {
@@ -287,6 +289,46 @@ def test_finalization_rejects_empty_draft_before_allocating_number() -> None:
 
     assert allocator_called is False
     assert repository.list_all() == []
+
+
+def test_create_draft_requires_seller_tax_number_above_small_invoice_limit() -> None:
+    service = make_service(make_test_dir())
+    data = sample_invoice_data()
+    data["seller"].pop("tax_id")  # type: ignore[union-attr]
+    data["items"][0]["quantity"] = "4.0"  # type: ignore[index]
+
+    with pytest.raises(InvoiceServiceError, match="Steuer-Nr."):
+        service.create_draft(data)
+
+
+def test_create_draft_allows_missing_seller_tax_number_for_small_invoice() -> None:
+    service = make_service(make_test_dir())
+    data = sample_invoice_data()
+    data["seller"].pop("tax_id")  # type: ignore[union-attr]
+    data["items"][0]["unit_price"] = "100.00"  # type: ignore[index]
+
+    draft = service.create_draft(data)
+
+    assert draft.totals.gross == Decimal("238.00")
+
+
+def test_create_draft_allows_missing_seller_tax_number_at_small_invoice_limit() -> None:
+    service = make_service(make_test_dir())
+    data = sample_invoice_data()
+    data["seller"].pop("tax_id")  # type: ignore[union-attr]
+    data["items"] = [
+        {
+            "description": "Kleinbetragsleistung",
+            "quantity": "1.0",
+            "unit": "pauschal",
+            "unit_price": "250.00",
+            "vat_rate": "0.00",
+        }
+    ]
+
+    draft = service.create_draft(data)
+
+    assert draft.totals.gross == Decimal("250.00")
 
 
 def test_number_allocation_failure_is_wrapped() -> None:

@@ -155,6 +155,7 @@ def sample_invoice_data() -> dict[str, Any]:
                 "country": "DE",
             },
             "email": "rechnung@example.com",
+            "tax_id": "12/345/67890",
             "vat_id": "DE123456789",
         },
         "customer": {

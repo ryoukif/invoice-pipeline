@@ -24,6 +24,10 @@ This document is the active snapshot of the repository.
   persisted finalize-confirmation preference.
 - Built-in tax settings on the invoice page and local payment/note snippets on
   the payment page.
+- The invoice workflow is tuned for German small-business invoices under
+  Section 19 UStG: the small-business tax preset applies 0% VAT and inserts a
+  clear exemption note, VAT IDs are optional, and a seller tax number is
+  required for EUR invoices above the EUR 250 small-invoice threshold.
 - Line-item entry supports service and goods positions, shows net and gross
   line totals, and uses a currency dropdown for the invoice currency.
 - The UI can persist seller/customer presets and editable line-item templates

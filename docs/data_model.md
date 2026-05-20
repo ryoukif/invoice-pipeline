@@ -85,6 +85,20 @@ same way for both goods and services.
 The invoice groups VAT totals by `vat_rate` and exposes the result through
 `invoice.vat_breakdown`.
 
+## Small-Business Invoice Rule
+
+The service layer treats EUR invoices up to and including EUR 250 as small
+invoices for the seller tax-number requirement. For EUR invoices above EUR 250,
+`seller.tax_id` is required before a draft can be created. `seller.vat_id`
+remains optional because the UI is optimized for German small businesses that
+often work with a tax number rather than a VAT ID.
+
+The built-in small-business tax preset uses 0% VAT and the note:
+
+```text
+Die Lieferung/Leistung ist nach § 19 UStG als Kleinunternehmerleistung steuerfrei. Es wird keine Umsatzsteuer ausgewiesen.
+```
+
 ## Snapshot Versioning
 
 `InvoiceSnapshot` stores:

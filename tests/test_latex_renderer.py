@@ -27,6 +27,7 @@ def sample_invoice() -> Invoice:
                     "country": "DE",
                 },
                 "email": "rechnung@example.com",
+                "tax_id": "12/345/67890",
                 "vat_id": "DE123456789",
                 "iban": "DE02120300000000202051",
             },
@@ -94,23 +95,28 @@ def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
     assert "Dienstleistung" in rendered
     assert "321,30 EUR" in rendered
     assert "20.05.2026" in rendered
+    assert "Steuer-Nr.: 12/345/67890" in rendered
     assert "USt-IdNr.: DE123456789" in rendered
     assert "& USt-IdNr.:" not in rendered
     assert r"\VAR{" not in rendered
     assert r"\BLOCK{" not in rendered
 
 
-def test_small_business_invoice_suppresses_seller_tax_identifier() -> None:
+def test_small_business_invoice_suppresses_seller_vat_identifier() -> None:
     data = sample_invoice().model_dump(mode="json")
     data["items"][0]["vat_rate"] = "0.00"
     data["items"][1]["vat_rate"] = "0.00"
-    data["notes"] = "Keine Umsatzsteuer gemäß § 19 UStG."
+    data["notes"] = (
+        "Die Lieferung/Leistung ist nach § 19 UStG als "
+        "Kleinunternehmerleistung steuerfrei. Es wird keine Umsatzsteuer ausgewiesen."
+    )
     invoice = Invoice.model_validate(data)
 
     rendered = render_invoice_tex(invoice)
 
-    assert "DE123456789" not in rendered
-    assert "Keine Umsatzsteuer" in rendered
+    assert "USt-IdNr.: DE123456789" not in rendered
+    assert "Steuer-Nr.: 12/345/67890" in rendered
+    assert "keine Umsatzsteuer" in rendered
 
 
 def test_empty_customer_optional_fields_do_not_render_empty_labels() -> None:

@@ -134,6 +134,7 @@ def test_invoice_form_collects_invoice_data(qt_app: QApplication) -> None:
 
     assert data["seller"]["name"] == "Beispiel Studio"
     assert data["customer"]["name"] == "Muster GmbH"
+    assert "tax_id" in data["seller"]
     assert data["items"][0]["item_type"] == "service"
     assert data["items"][0]["unit_price"] == "75.00"
     assert data["currency"] == "CHF"
@@ -203,7 +204,8 @@ def test_invoice_form_applies_tax_preset(qt_app: QApplication) -> None:
     assert form.item_model.data(form.item_model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "0.00"
     assert form.item_model.data(form.item_model.index(0, 7), Qt.ItemDataRole.DisplayRole) == "0.00"
     assert "14 Tagen" in form.payment_terms_edit.toPlainText()
-    assert "§ 19 UStG" in form.notes_edit.toPlainText()
+    assert "Kleinunternehmerleistung steuerfrei" in form.notes_edit.toPlainText()
+    assert "keine Umsatzsteuer ausgewiesen" in form.notes_edit.toPlainText()
 
 
 def test_invoice_form_applies_payment_and_note_snippets(qt_app: QApplication) -> None:

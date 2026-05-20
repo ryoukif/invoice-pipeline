@@ -53,10 +53,14 @@ TAX_PRESETS = [
     ),
     TaxPreset(
         key="small_business",
-        label_de="Kleinunternehmer §19 UStG",
-        label_en="Small business §19 UStG",
+        label_de="Kleinunternehmer § 19 UStG",
+        label_en="Small business § 19 UStG",
         vat_rate="0.00",
-        note="Keine Umsatzsteuer gemäß § 19 UStG.",
+        note=(
+            "Die Lieferung/Leistung ist nach § 19 UStG als "
+            "Kleinunternehmerleistung steuerfrei. Es wird keine Umsatzsteuer "
+            "ausgewiesen."
+        ),
     ),
 ]
 

@@ -19,7 +19,7 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
             "currency": invoice.currency,
             "seller": _party_context(
                 invoice.seller,
-                suppress_tax_identifiers=_is_small_business_invoice(invoice),
+                suppress_vat_id=_is_small_business_invoice(invoice),
             ),
             "customer": _party_context(invoice.customer),
             "issue_date": invoice.issue_date,
@@ -83,14 +83,14 @@ def write_invoice_tex(
 
 def _party_context(
     party: Party,
-    suppress_tax_identifiers: bool = False,
+    suppress_vat_id: bool = False,
 ) -> dict[str, Any]:
     return {
         "name": party.name,
         "address_lines": _address_lines(party.address),
         "email": party.email,
-        "tax_id": None if suppress_tax_identifiers else party.tax_id,
-        "vat_id": None if suppress_tax_identifiers else party.vat_id,
+        "tax_id": party.tax_id,
+        "vat_id": None if suppress_vat_id else party.vat_id,
         "iban": party.iban,
     }
 

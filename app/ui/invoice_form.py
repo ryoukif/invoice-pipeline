@@ -95,6 +95,7 @@ class InvoiceForm(QWidget):
                 "country": self.seller_country.text().strip() or "DE",
             },
             "email": self.seller_email.text().strip() or None,
+            "tax_id": self.seller_tax_id.text().strip() or None,
             "vat_id": self.seller_vat_id.text().strip() or None,
             "iban": self.seller_iban.text().strip() or None,
         }
@@ -119,6 +120,7 @@ class InvoiceForm(QWidget):
         self.seller_city.setText(invoice.seller.address.city)
         self.seller_country.setText(invoice.seller.address.country)
         self.seller_email.setText(invoice.seller.email or "")
+        self.seller_tax_id.setText(invoice.seller.tax_id or "")
         self.seller_vat_id.setText(invoice.seller.vat_id or "")
         self.seller_iban.setText(invoice.seller.iban or "")
 
@@ -219,7 +221,8 @@ class InvoiceForm(QWidget):
         self.seller_city = QLineEdit("Musterstadt")
         self.seller_country = QLineEdit("DE")
         self.seller_email = QLineEdit("rechnung@example.com")
-        self.seller_vat_id = QLineEdit("DE123456789")
+        self.seller_tax_id = QLineEdit("")
+        self.seller_vat_id = QLineEdit("")
         self.seller_iban = QLineEdit("")
         self.seller_preset_combo = QComboBox()
         self.load_seller_button = QPushButton()
@@ -333,6 +336,7 @@ class InvoiceForm(QWidget):
         self._add_form_row(layout, "field_city", self.seller_city)
         self._add_form_row(layout, "field_country", self.seller_country)
         self._add_form_row(layout, "field_email", self.seller_email)
+        self._add_form_row(layout, "field_tax_id", self.seller_tax_id)
         self._add_form_row(layout, "field_vat_id", self.seller_vat_id)
         self._add_form_row(layout, "field_iban", self.seller_iban)
         return layout
@@ -496,6 +500,7 @@ class InvoiceForm(QWidget):
             self.seller_city.setText(str(address.get("city", "")))
             self.seller_country.setText(str(address.get("country", "DE")))
         self.seller_email.setText(str(data.get("email") or ""))
+        self.seller_tax_id.setText(str(data.get("tax_id") or ""))
         self.seller_vat_id.setText(str(data.get("vat_id") or ""))
         self.seller_iban.setText(str(data.get("iban") or ""))
 

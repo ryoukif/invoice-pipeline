@@ -37,6 +37,10 @@
 \BLOCK{ if invoice.seller.email }\VAR{ invoice.seller.email | latex }\BLOCK{ endif } &
 \BLOCK{ if invoice.customer.email }\VAR{ invoice.customer.email | latex }\BLOCK{ endif } \\
 \BLOCK{ endif }
+\BLOCK{ if invoice.seller.tax_id or invoice.customer.tax_id }
+\BLOCK{ if invoice.seller.tax_id }Steuer-Nr.: \VAR{ invoice.seller.tax_id | latex }\BLOCK{ endif } &
+\BLOCK{ if invoice.customer.tax_id }Steuer-Nr.: \VAR{ invoice.customer.tax_id | latex }\BLOCK{ endif } \\
+\BLOCK{ endif }
 \BLOCK{ if invoice.seller.vat_id or invoice.customer.vat_id }
 \BLOCK{ if invoice.seller.vat_id }USt-IdNr.: \VAR{ invoice.seller.vat_id | latex }\BLOCK{ endif } &
 \BLOCK{ if invoice.customer.vat_id }USt-IdNr.: \VAR{ invoice.customer.vat_id | latex }\BLOCK{ endif } \\
