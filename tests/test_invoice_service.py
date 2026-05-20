@@ -230,6 +230,26 @@ def test_rerender_pdf_from_snapshot_requires_final_snapshot() -> None:
         service.rerender_pdf_from_snapshot(InvoiceSnapshot(invoice=draft))
 
 
+def test_render_preview_pdf_renders_draft_without_saving_record() -> None:
+    service = make_service(make_test_dir())
+    draft = service.create_draft(sample_invoice_data())
+
+    pdf_path = service.render_preview_pdf(draft)
+
+    assert pdf_path.exists()
+    assert service.repository.list_all() == []
+
+
+def test_render_preview_pdf_rejects_final_invoice() -> None:
+    service = make_service(make_test_dir())
+    final_invoice = Invoice.model_validate(
+        sample_invoice_data() | {"status": "FINAL", "invoice_number": "2026-0001"}
+    )
+
+    with pytest.raises(InvoiceServiceError, match="previews"):
+        service.render_preview_pdf(final_invoice)
+
+
 def test_rerender_pdf_from_final_snapshot_returns_build_pdf() -> None:
     service = make_service(make_test_dir())
     result = service.finalize_invoice(service.create_draft(sample_invoice_data()))

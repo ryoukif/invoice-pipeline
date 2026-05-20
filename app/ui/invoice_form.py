@@ -1,0 +1,232 @@
+"""Invoice entry form widgets."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from PyQt6.QtCore import QDate
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QDateEdit,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QPlainTextEdit,
+    QTableView,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.domain.models import Invoice
+from app.ui.item_table_model import InvoiceItemTableModel
+
+
+class InvoiceForm(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.item_model = InvoiceItemTableModel()
+        self._build_ui()
+        self.add_item()
+
+    def collect_invoice_data(self) -> dict[str, Any]:
+        service_date = None
+        if self.service_date_enabled.isChecked():
+            service_date = self.service_date_edit.date().toPyDate().isoformat()
+
+        return {
+            "seller": {
+                "name": self.seller_name.text().strip(),
+                "address": {
+                    "street": self.seller_street.text().strip(),
+                    "postal_code": self.seller_postal_code.text().strip(),
+                    "city": self.seller_city.text().strip(),
+                    "country": self.seller_country.text().strip() or "DE",
+                },
+                "email": self.seller_email.text().strip() or None,
+                "vat_id": self.seller_vat_id.text().strip() or None,
+                "iban": self.seller_iban.text().strip() or None,
+            },
+            "customer": {
+                "name": self.customer_name.text().strip(),
+                "address": {
+                    "street": self.customer_street.text().strip(),
+                    "postal_code": self.customer_postal_code.text().strip(),
+                    "city": self.customer_city.text().strip(),
+                    "country": self.customer_country.text().strip() or "DE",
+                },
+                "email": self.customer_email.text().strip() or None,
+                "vat_id": self.customer_vat_id.text().strip() or None,
+            },
+            "issue_date": self.issue_date_edit.date().toPyDate().isoformat(),
+            "service_date": service_date,
+            "items": self.item_model.items_as_dicts(),
+            "payment_terms": self.payment_terms_edit.toPlainText().strip() or None,
+            "notes": self.notes_edit.toPlainText().strip() or None,
+            "buyer_reference": self.buyer_reference.text().strip() or None,
+            "currency": "EUR",
+        }
+
+    def set_invoice(self, invoice: Invoice) -> None:
+        self.seller_name.setText(invoice.seller.name)
+        self.seller_street.setText(invoice.seller.address.street)
+        self.seller_postal_code.setText(invoice.seller.address.postal_code)
+        self.seller_city.setText(invoice.seller.address.city)
+        self.seller_country.setText(invoice.seller.address.country)
+        self.seller_email.setText(invoice.seller.email or "")
+        self.seller_vat_id.setText(invoice.seller.vat_id or "")
+        self.seller_iban.setText(invoice.seller.iban or "")
+
+        self.customer_name.setText(invoice.customer.name)
+        self.customer_street.setText(invoice.customer.address.street)
+        self.customer_postal_code.setText(invoice.customer.address.postal_code)
+        self.customer_city.setText(invoice.customer.address.city)
+        self.customer_country.setText(invoice.customer.address.country)
+        self.customer_email.setText(invoice.customer.email or "")
+        self.customer_vat_id.setText(invoice.customer.vat_id or "")
+
+        self.issue_date_edit.setDate(_qdate(invoice.issue_date))
+        self.service_date_enabled.setChecked(invoice.service_date is not None)
+        if invoice.service_date is not None:
+            self.service_date_edit.setDate(_qdate(invoice.service_date))
+        self.buyer_reference.setText(invoice.buyer_reference or "")
+        self.payment_terms_edit.setPlainText(invoice.payment_terms or "")
+        self.notes_edit.setPlainText(invoice.notes or "")
+        self.item_model.set_items(invoice.items)
+
+    def add_item(self) -> None:
+        self.item_model.add_empty_row()
+
+    def remove_selected_item(self) -> None:
+        selection = self.items_view.selectionModel()
+        if selection is None or not selection.hasSelection():
+            return
+        row = selection.selectedRows()[0].row()
+        self.item_model.remove_row(row)
+
+    def show_errors(self, messages: list[str]) -> None:
+        self.errors.setPlainText("\n".join(messages))
+
+    def clear_errors(self) -> None:
+        self.errors.clear()
+
+    def _build_ui(self) -> None:
+        self.seller_name = QLineEdit("Beispiel Studio")
+        self.seller_street = QLineEdit("Musterstrasse 1")
+        self.seller_postal_code = QLineEdit("12345")
+        self.seller_city = QLineEdit("Musterstadt")
+        self.seller_country = QLineEdit("DE")
+        self.seller_email = QLineEdit("rechnung@example.com")
+        self.seller_vat_id = QLineEdit("DE123456789")
+        self.seller_iban = QLineEdit("")
+
+        self.customer_name = QLineEdit()
+        self.customer_street = QLineEdit()
+        self.customer_postal_code = QLineEdit()
+        self.customer_city = QLineEdit()
+        self.customer_country = QLineEdit("DE")
+        self.customer_email = QLineEdit()
+        self.customer_vat_id = QLineEdit()
+
+        self.issue_date_edit = QDateEdit(QDate.currentDate())
+        self.issue_date_edit.setCalendarPopup(True)
+        self.service_date_enabled = QCheckBox("Leistungsdatum setzen")
+        self.service_date_edit = QDateEdit(QDate.currentDate())
+        self.service_date_edit.setCalendarPopup(True)
+        self.buyer_reference = QLineEdit()
+
+        self.payment_terms_edit = QPlainTextEdit()
+        self.payment_terms_edit.setPlainText(
+            "Bitte ueberweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen."
+        )
+        self.notes_edit = QPlainTextEdit()
+        self.errors = QPlainTextEdit()
+        self.errors.setReadOnly(True)
+        self.errors.setMaximumHeight(90)
+
+        self.items_view = QTableView()
+        self.items_view.setModel(self.item_model)
+        self.items_view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
+        self.items_view.horizontalHeader().setStretchLastSection(True)
+        self.add_item_button = QPushButton("Position hinzufuegen")
+        self.remove_item_button = QPushButton("Position entfernen")
+        self.add_item_button.clicked.connect(self.add_item)
+        self.remove_item_button.clicked.connect(self.remove_selected_item)
+
+        self.save_draft_button = QPushButton("Entwurf speichern")
+        self.preview_button = QPushButton("PDF-Vorschau erzeugen")
+        self.finalize_button = QPushButton("Finalisieren")
+        self.load_draft_button = QPushButton("Rechnung laden")
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(_group("Verkaeufer", self._seller_layout()))
+        layout.addWidget(_group("Kunde", self._customer_layout()))
+        layout.addWidget(_group("Rechnung", self._invoice_layout()))
+        layout.addWidget(QLabel("Positionen"))
+        layout.addWidget(self.items_view)
+        item_buttons = QHBoxLayout()
+        item_buttons.addWidget(self.add_item_button)
+        item_buttons.addWidget(self.remove_item_button)
+        item_buttons.addStretch()
+        layout.addLayout(item_buttons)
+        layout.addWidget(QLabel("Zahlungsbedingungen"))
+        layout.addWidget(self.payment_terms_edit)
+        layout.addWidget(QLabel("Notizen"))
+        layout.addWidget(self.notes_edit)
+        action_buttons = QHBoxLayout()
+        for button in (
+            self.save_draft_button,
+            self.preview_button,
+            self.finalize_button,
+            self.load_draft_button,
+        ):
+            action_buttons.addWidget(button)
+        layout.addLayout(action_buttons)
+        layout.addWidget(QLabel("Validierung"))
+        layout.addWidget(self.errors)
+
+    def _seller_layout(self) -> QFormLayout:
+        layout = QFormLayout()
+        layout.addRow("Name", self.seller_name)
+        layout.addRow("Strasse", self.seller_street)
+        layout.addRow("PLZ", self.seller_postal_code)
+        layout.addRow("Ort", self.seller_city)
+        layout.addRow("Land", self.seller_country)
+        layout.addRow("E-Mail", self.seller_email)
+        layout.addRow("USt-IdNr.", self.seller_vat_id)
+        layout.addRow("IBAN", self.seller_iban)
+        return layout
+
+    def _customer_layout(self) -> QFormLayout:
+        layout = QFormLayout()
+        layout.addRow("Name", self.customer_name)
+        layout.addRow("Strasse", self.customer_street)
+        layout.addRow("PLZ", self.customer_postal_code)
+        layout.addRow("Ort", self.customer_city)
+        layout.addRow("Land", self.customer_country)
+        layout.addRow("E-Mail", self.customer_email)
+        layout.addRow("USt-IdNr.", self.customer_vat_id)
+        return layout
+
+    def _invoice_layout(self) -> QFormLayout:
+        layout = QFormLayout()
+        layout.addRow("Rechnungsdatum", self.issue_date_edit)
+        service_date_row = QHBoxLayout()
+        service_date_row.addWidget(self.service_date_enabled)
+        service_date_row.addWidget(self.service_date_edit)
+        layout.addRow("Leistung", service_date_row)
+        layout.addRow("Kundenreferenz", self.buyer_reference)
+        return layout
+
+
+def _group(title: str, layout: QFormLayout) -> QGroupBox:
+    group = QGroupBox(title)
+    group.setLayout(layout)
+    return group
+
+
+def _qdate(value: date) -> QDate:
+    return QDate(value.year, value.month, value.day)

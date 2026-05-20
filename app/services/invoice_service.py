@@ -114,6 +114,11 @@ class InvoiceService:
             raise InvoiceServiceError("Only finalized snapshots can be re-rendered as PDFs")
         return self.render_service.render_pdf_from_snapshot(snapshot.invoice)
 
+    def render_preview_pdf(self, invoice: Invoice) -> Path:
+        if invoice.status is not InvoiceStatus.DRAFT:
+            raise InvoiceServiceError("Only draft invoices can be rendered as previews")
+        return self.render_service.render_pdf(invoice)
+
     def _require_record(self, invoice_id: int) -> InvoiceRecord:
         record = self.repository.get(invoice_id)
         if record is None:

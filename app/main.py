@@ -1,15 +1,19 @@
-"""PyQt entry point placeholder.
-
-The UI is intentionally not implemented in WP00. Importing this module must
-not start Qt or any application side effects.
-"""
+"""PyQt application entry point."""
 
 from __future__ import annotations
 
+import sys
+
+from PyQt6.QtWidgets import QApplication
+
+from app.ui.main_window import create_main_window
+
 
 def main() -> int:
-    print("PyQt UI is planned for a later workpackage.")
-    return 0
+    application = QApplication(sys.argv)
+    window = create_main_window()
+    window.show()
+    return application.exec()
 
 
 if __name__ == "__main__":
