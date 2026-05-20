@@ -19,6 +19,8 @@ This document is the active snapshot of the repository.
 - Immutable archive layout for finalized invoices under `output/<year>/...`.
 - Minimal PyQt6 UI for entering and finalizing invoices through the same service
   layer used by the CLI.
+- Minimal PyQt6 options menu with DE/EN UI localization, an About dialog, and a
+  persisted finalize-confirmation preference.
 - CLI workflows for database initialization, sample draft creation, rendering,
   rendering fallback to TeX, and invoice listing.
 - Neutral e-invoice mapping scaffold in `app/einvoice`.

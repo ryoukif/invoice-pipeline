@@ -9,3 +9,6 @@
 - `docs/data_model.md`
 - `docs/quality_guidelines.md`
 - `docs/rendering_pipeline.md`
+- `app/ui/about.py`
+- `app/ui/i18n.py`
+- `app/ui/settings.py`

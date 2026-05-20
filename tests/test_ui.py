@@ -3,18 +3,23 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from types import SimpleNamespace
+from uuid import uuid4
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QSettings, Qt
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
+from app import __version__
 from app.services.invoice_service import InvoiceServiceError
 from app.ui.invoice_form import InvoiceForm
 from app.ui.item_table_model import InvoiceItemTableModel
 from app.ui.main_window import MainWindow
+from app.ui.settings import UiSettings
+
+TEST_SETTINGS_DIR = Path("data") / "test-ui-settings"
 
 
 @pytest.fixture(scope="session")
@@ -26,11 +31,22 @@ def qt_app() -> QApplication:
     return application
 
 
+def make_ui_settings() -> UiSettings:
+    TEST_SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+    settings = QSettings(
+        str(TEST_SETTINGS_DIR / f"{uuid4()}.ini"),
+        QSettings.Format.IniFormat,
+    )
+    settings.clear()
+    return UiSettings(settings)
+
+
 def test_item_table_model_adds_edits_and_removes_rows(qt_app: QApplication) -> None:
     model = InvoiceItemTableModel()
 
     model.add_empty_row()
     assert model.rowCount() == 1
+    assert model.headerData(0, Qt.Orientation.Horizontal) == "Beschreibung"
 
     assert model.setData(model.index(0, 0), "Beratung")
     assert model.setData(model.index(0, 1), "2.0")
@@ -73,7 +89,7 @@ def test_invoice_form_uses_sidebar_pages(qt_app: QApplication) -> None:
     form = InvoiceForm()
 
     assert form.page_titles() == [
-        "Verkaeufer",
+        "Verkäufer",
         "Kunde",
         "Rechnung",
         "Positionen",
@@ -86,9 +102,28 @@ def test_invoice_form_uses_sidebar_pages(qt_app: QApplication) -> None:
     assert form.pages.currentIndex() == 3
 
 
+def test_invoice_form_switches_to_english(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+
+    form.set_language("en")
+
+    assert form.page_titles() == [
+        "Seller",
+        "Customer",
+        "Invoice",
+        "Line Items",
+        "Payment & Notes",
+    ]
+    assert form.add_item_button.text() == "Add Item"
+    assert form.validation_group.title() == "Validation"
+    assert form.item_model.headerData(0, Qt.Orientation.Horizontal) == "Description"
+
+
 def test_main_window_save_preview_and_finalize_call_service(qt_app: QApplication) -> None:
     service = FakeInvoiceService()
-    window = MainWindow(service=service)
+    settings = make_ui_settings()
+    settings.set_confirm_finalize(False)
+    window = MainWindow(service=service, ui_settings=settings)
     window.form.customer_name.setText("Muster GmbH")
 
     with patch("app.ui.main_window.QMessageBox.information"):
@@ -100,7 +135,7 @@ def test_main_window_save_preview_and_finalize_call_service(qt_app: QApplication
 
 
 def test_main_window_owns_workflow_actions(qt_app: QApplication) -> None:
-    window = MainWindow(service=FakeInvoiceService())
+    window = MainWindow(service=FakeInvoiceService(), ui_settings=make_ui_settings())
 
     assert window.load_draft_button.text() == "Rechnung laden"
     assert window.save_draft_button.text() == "Entwurf speichern"
@@ -109,9 +144,61 @@ def test_main_window_owns_workflow_actions(qt_app: QApplication) -> None:
     assert not hasattr(window.form, "save_draft_button")
 
 
+def test_main_window_switches_language_and_persists_setting(qt_app: QApplication) -> None:
+    settings = make_ui_settings()
+    window = MainWindow(service=FakeInvoiceService(), ui_settings=settings)
+
+    window.set_language("en")
+
+    assert settings.language() == "en"
+    assert window.options_menu.title() == "Options"
+    assert window.language_menu.title() == "Language"
+    assert window.save_draft_button.text() == "Save Draft"
+    assert window.form.page_titles()[0] == "Seller"
+
+
+def test_main_window_about_text_contains_metadata(qt_app: QApplication) -> None:
+    window = MainWindow(service=FakeInvoiceService(), ui_settings=make_ui_settings())
+
+    about_text = window.about_text()
+
+    assert "Invoice Pipeline" in about_text
+    assert "RyoukiF" in about_text
+    assert __version__ in about_text
+    assert "Python" in about_text
+    assert "Qt" in about_text
+
+
+def test_finalize_confirmation_cancel_prevents_service_call(qt_app: QApplication) -> None:
+    service = FakeInvoiceService()
+    settings = make_ui_settings()
+    settings.set_confirm_finalize(True)
+    window = MainWindow(service=service, ui_settings=settings)
+
+    with patch(
+        "app.ui.main_window.QMessageBox.question",
+        return_value=QMessageBox.StandardButton.No,
+    ):
+        window.finalize_invoice()
+
+    assert service.calls == ["create_draft"]
+
+
+def test_finalize_without_confirmation_calls_service(qt_app: QApplication) -> None:
+    service = FakeInvoiceService()
+    settings = make_ui_settings()
+    settings.set_confirm_finalize(False)
+    window = MainWindow(service=service, ui_settings=settings)
+
+    with patch("app.ui.main_window.QMessageBox.information"):
+        window.finalize_invoice()
+
+    assert service.calls == ["create_draft", "finalize"]
+
+
 def test_main_window_shows_service_errors(qt_app: QApplication) -> None:
     service = FakeInvoiceService(raise_on_save=True)
-    window = MainWindow(service=service)
+    window = MainWindow(service=service, ui_settings=make_ui_settings())
 
     with patch("app.ui.main_window.QMessageBox.warning"):
         window.save_draft()

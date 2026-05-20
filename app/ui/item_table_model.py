@@ -9,6 +9,7 @@ from typing import Any
 from PyQt6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
 from app.domain.models import InvoiceItem
+from app.ui.i18n import DEFAULT_LANGUAGE, translate
 
 
 @dataclass
@@ -40,25 +41,30 @@ class InvoiceItemRow:
 
 
 class InvoiceItemTableModel(QAbstractTableModel):
-    HEADERS = [
-        "Beschreibung",
-        "Menge",
-        "Einheit",
-        "Einzelpreis netto",
-        "MwSt.",
-        "Netto",
+    HEADER_KEYS = [
+        "item_description",
+        "item_quantity",
+        "item_unit",
+        "item_unit_price",
+        "item_vat",
+        "item_net",
     ]
     EDITABLE_COLUMNS = {0, 1, 2, 3, 4}
 
-    def __init__(self, rows: list[InvoiceItemRow] | None = None) -> None:
+    def __init__(
+        self,
+        rows: list[InvoiceItemRow] | None = None,
+        language: str = DEFAULT_LANGUAGE,
+    ) -> None:
         super().__init__()
         self._rows = rows or []
+        self.language = language
 
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self._rows)
 
     def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
-        return 0 if parent.isValid() else len(self.HEADERS)
+        return 0 if parent.isValid() else len(self.HEADER_KEYS)
 
     def data(self, index: QModelIndex, role: int = Qt.ItemDataRole.DisplayRole) -> Any:
         if not index.isValid():
@@ -80,7 +86,7 @@ class InvoiceItemTableModel(QAbstractTableModel):
         if role != Qt.ItemDataRole.DisplayRole:
             return None
         if orientation == Qt.Orientation.Horizontal:
-            return self.HEADERS[section]
+            return translate(self.language, self.HEADER_KEYS[section])
         return str(section + 1)
 
     def flags(self, index: QModelIndex) -> Qt.ItemFlag:
@@ -137,6 +143,11 @@ class InvoiceItemTableModel(QAbstractTableModel):
         self.beginResetModel()
         self._rows = [InvoiceItemRow.from_item(item) for item in items]
         self.endResetModel()
+
+    def set_language(self, language: str) -> None:
+        self.language = language
+        if self.columnCount() > 0:
+            self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, self.columnCount() - 1)
 
     def items_as_dicts(self) -> list[dict[str, str]]:
         return [row.to_dict() for row in self._rows if row.description.strip()]

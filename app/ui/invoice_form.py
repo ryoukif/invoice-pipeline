@@ -26,21 +26,23 @@ from PyQt6.QtWidgets import (
 )
 
 from app.domain.models import Invoice
+from app.ui.i18n import DEFAULT_LANGUAGE, normalize_language, translate
 from app.ui.item_table_model import InvoiceItemTableModel
 
 
 class InvoiceForm(QWidget):
-    PAGE_TITLES = [
-        "Verkaeufer",
-        "Kunde",
-        "Rechnung",
-        "Positionen",
-        "Zahlung & Notizen",
+    PAGE_KEYS = [
+        "page_seller",
+        "page_customer",
+        "page_invoice",
+        "page_items",
+        "page_payment",
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, language: str = DEFAULT_LANGUAGE) -> None:
         super().__init__()
-        self.item_model = InvoiceItemTableModel()
+        self.language = normalize_language(language)
+        self.item_model = InvoiceItemTableModel(language=language)
         self._build_ui()
         self.add_item()
 
@@ -131,6 +133,29 @@ class InvoiceForm(QWidget):
             for index in range(self.navigation.count())
         ]
 
+    def set_language(self, language: str) -> None:
+        self.language = normalize_language(language)
+        self.retranslate()
+
+    def retranslate(self) -> None:
+        for index, key in enumerate(self.PAGE_KEYS):
+            self.navigation.item(index).setText(self.tr_ui(key))
+
+        self.service_date_enabled.setText(self.tr_ui("service_date_enabled"))
+        self.item_model.set_language(self.language)
+        self.add_item_button.setText(self.tr_ui("item_add"))
+        self.remove_item_button.setText(self.tr_ui("item_remove"))
+        self.items_title.setText(self.tr_ui("section_items"))
+        self.payment_terms_label.setText(self.tr_ui("section_payment_terms"))
+        self.notes_label.setText(self.tr_ui("section_notes"))
+        self.validation_group.setTitle(self.tr_ui("section_validation"))
+
+        for label, key in self._field_labels:
+            label.setText(self.tr_ui(key))
+
+    def tr_ui(self, key: str) -> str:
+        return translate(self.language, key)
+
     def _build_ui(self) -> None:
         self.seller_name = QLineEdit("Beispiel Studio")
         self.seller_street = QLineEdit("Musterstrasse 1")
@@ -177,7 +202,7 @@ class InvoiceForm(QWidget):
         self.remove_item_button.clicked.connect(self.remove_selected_item)
 
         self.navigation = QListWidget()
-        self.navigation.addItems(self.PAGE_TITLES)
+        self.navigation.addItems([self.tr_ui(key) for key in self.PAGE_KEYS])
         self.navigation.setFixedWidth(170)
         self.navigation.setCurrentRow(0)
 
@@ -195,45 +220,49 @@ class InvoiceForm(QWidget):
         content_layout.addWidget(self.navigation)
         content_layout.addWidget(self.pages, stretch=1)
         layout.addLayout(content_layout, stretch=1)
-        layout.addWidget(_group("Validierung", _widget_layout(self.errors)))
+        self.validation_group = _group(self.tr_ui("section_validation"), _widget_layout(self.errors))
+        layout.addWidget(self.validation_group)
+        self.retranslate()
 
     def _seller_layout(self) -> QFormLayout:
         layout = QFormLayout()
-        layout.addRow("Name", self.seller_name)
-        layout.addRow("Strasse", self.seller_street)
-        layout.addRow("PLZ", self.seller_postal_code)
-        layout.addRow("Ort", self.seller_city)
-        layout.addRow("Land", self.seller_country)
-        layout.addRow("E-Mail", self.seller_email)
-        layout.addRow("USt-IdNr.", self.seller_vat_id)
-        layout.addRow("IBAN", self.seller_iban)
+        self._field_labels: list[tuple[QLabel, str]] = []
+        self._add_form_row(layout, "field_name", self.seller_name)
+        self._add_form_row(layout, "field_street", self.seller_street)
+        self._add_form_row(layout, "field_postal_code", self.seller_postal_code)
+        self._add_form_row(layout, "field_city", self.seller_city)
+        self._add_form_row(layout, "field_country", self.seller_country)
+        self._add_form_row(layout, "field_email", self.seller_email)
+        self._add_form_row(layout, "field_vat_id", self.seller_vat_id)
+        self._add_form_row(layout, "field_iban", self.seller_iban)
         return layout
 
     def _customer_layout(self) -> QFormLayout:
         layout = QFormLayout()
-        layout.addRow("Name", self.customer_name)
-        layout.addRow("Strasse", self.customer_street)
-        layout.addRow("PLZ", self.customer_postal_code)
-        layout.addRow("Ort", self.customer_city)
-        layout.addRow("Land", self.customer_country)
-        layout.addRow("E-Mail", self.customer_email)
-        layout.addRow("USt-IdNr.", self.customer_vat_id)
+        self._add_form_row(layout, "field_name", self.customer_name)
+        self._add_form_row(layout, "field_street", self.customer_street)
+        self._add_form_row(layout, "field_postal_code", self.customer_postal_code)
+        self._add_form_row(layout, "field_city", self.customer_city)
+        self._add_form_row(layout, "field_country", self.customer_country)
+        self._add_form_row(layout, "field_email", self.customer_email)
+        self._add_form_row(layout, "field_vat_id", self.customer_vat_id)
         return layout
 
     def _invoice_layout(self) -> QFormLayout:
         layout = QFormLayout()
-        layout.addRow("Rechnungsdatum", self.issue_date_edit)
+        self._add_form_row(layout, "field_issue_date", self.issue_date_edit)
         service_date_row = QHBoxLayout()
         service_date_row.addWidget(self.service_date_enabled)
         service_date_row.addWidget(self.service_date_edit)
-        layout.addRow("Leistung", service_date_row)
-        layout.addRow("Kundenreferenz", self.buyer_reference)
+        self._add_form_row(layout, "field_service", service_date_row)
+        self._add_form_row(layout, "field_buyer_reference", self.buyer_reference)
         return layout
 
     def _items_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.addWidget(QLabel("Positionen"))
+        self.items_title = QLabel()
+        layout.addWidget(self.items_title)
         layout.addWidget(self.items_view, stretch=1)
         item_buttons = QHBoxLayout()
         item_buttons.addWidget(self.add_item_button)
@@ -245,11 +274,18 @@ class InvoiceForm(QWidget):
     def _payment_page(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.addWidget(QLabel("Zahlungsbedingungen"))
+        self.payment_terms_label = QLabel()
+        layout.addWidget(self.payment_terms_label)
         layout.addWidget(self.payment_terms_edit)
-        layout.addWidget(QLabel("Notizen"))
+        self.notes_label = QLabel()
+        layout.addWidget(self.notes_label)
         layout.addWidget(self.notes_edit)
         return page
+
+    def _add_form_row(self, layout: QFormLayout, key: str, field: QWidget | QLayout) -> None:
+        label = QLabel()
+        self._field_labels.append((label, key))
+        layout.addRow(label, field)
 
 
 def _group(title: str, layout: QLayout) -> QGroupBox:
