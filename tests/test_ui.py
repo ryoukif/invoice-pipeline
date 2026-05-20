@@ -290,6 +290,9 @@ def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> Non
     assert form.seller_phone.text() == "+49 30 123456"
     assert form.seller_bic.text() == "BYLADEM1001"
     assert form.seller_logo_path.text() == "C:/logos/studio.png"
+    form.delete_seller_button.click()
+    assert store.sellers == []
+    assert form.seller_preset_combo.count() == 0
 
     form.customer_name.setText("Neue Kundin")
     form.customer_street.setText("Neue Straße 1")
@@ -303,6 +306,9 @@ def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> Non
 
     assert form.customer_name.text() == "Neue Kundin"
     assert form.customer_street.text() == "Neue Straße 1"
+    form.delete_customer_button.click()
+    assert store.customers == []
+    assert form.customer_preset_combo.count() == 0
 
 
 def test_invoice_form_selects_seller_logo(qt_app: QApplication) -> None:
@@ -554,6 +560,12 @@ class FakePresetStore:
     def save_customer_preset(self, party: dict[str, object]) -> None:
         self.customers = [item for item in self.customers if item.get("name") != party.get("name")]
         self.customers.append(party)
+
+    def delete_seller_preset(self, name: str) -> None:
+        self.sellers = [item for item in self.sellers if item.get("name") != name]
+
+    def delete_customer_preset(self, name: str) -> None:
+        self.customers = [item for item in self.customers if item.get("name") != name]
 
     def list_item_templates(self) -> list[ItemTemplate]:
         return self.templates

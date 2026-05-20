@@ -105,6 +105,10 @@ def test_party_presets_are_saved_by_role() -> None:
     assert repository.list_party_presets("customer") == [party]
     assert repository.list_party_presets("seller") == []
 
+    repository.delete_party_preset("customer", "Muster GmbH")
+
+    assert repository.list_party_presets("customer") == []
+
 
 def test_item_templates_are_saved_and_deleted() -> None:
     repository = InvoiceRepository(make_test_db_path())

@@ -166,6 +166,17 @@ class InvoiceRepository:
                 (role, name, payload_json, timestamp, timestamp),
             )
 
+    def delete_party_preset(self, role: str, name: str) -> None:
+        _validate_party_role(role)
+        normalized_name = name.strip()
+        if not normalized_name:
+            return
+        with connect(self.db_path) as connection:
+            connection.execute(
+                "DELETE FROM party_presets WHERE role = ? AND name = ?",
+                (role, normalized_name),
+            )
+
     def list_item_templates(self) -> list[ItemTemplate]:
         with connect(self.db_path) as connection:
             rows = connection.execute(

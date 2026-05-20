@@ -197,9 +197,11 @@ class InvoiceForm(QWidget):
         self.item_model.set_language(self.language)
         self.load_seller_button.setText(self.tr_ui("preset_load"))
         self.save_seller_button.setText(self.tr_ui("preset_save"))
+        self.delete_seller_button.setText(self.tr_ui("preset_delete"))
         self.seller_logo_browse_button.setText(self.tr_ui("logo_browse"))
         self.load_customer_button.setText(self.tr_ui("preset_load"))
         self.save_customer_button.setText(self.tr_ui("preset_save"))
+        self.delete_customer_button.setText(self.tr_ui("preset_delete"))
         self.apply_item_template_button.setText(self.tr_ui("template_apply"))
         self.save_item_template_button.setText(self.tr_ui("template_save"))
         self.delete_item_template_button.setText(self.tr_ui("template_delete"))
@@ -246,8 +248,10 @@ class InvoiceForm(QWidget):
         self.seller_preset_combo = QComboBox()
         self.load_seller_button = QPushButton()
         self.save_seller_button = QPushButton()
+        self.delete_seller_button = QPushButton()
         self.load_seller_button.clicked.connect(self._load_selected_seller)
         self.save_seller_button.clicked.connect(self._save_current_seller)
+        self.delete_seller_button.clicked.connect(self._delete_selected_seller)
 
         self.customer_name = QLineEdit()
         self.customer_street = QLineEdit()
@@ -259,8 +263,10 @@ class InvoiceForm(QWidget):
         self.customer_preset_combo = QComboBox()
         self.load_customer_button = QPushButton()
         self.save_customer_button = QPushButton()
+        self.delete_customer_button = QPushButton()
         self.load_customer_button.clicked.connect(self._load_selected_customer)
         self.save_customer_button.clicked.connect(self._save_current_customer)
+        self.delete_customer_button.clicked.connect(self._delete_selected_customer)
 
         self.issue_date_edit = QDateEdit(QDate.currentDate())
         self.issue_date_edit.setCalendarPopup(True)
@@ -348,6 +354,7 @@ class InvoiceForm(QWidget):
         preset_row.addWidget(self.seller_preset_combo, stretch=1)
         preset_row.addWidget(self.load_seller_button)
         preset_row.addWidget(self.save_seller_button)
+        preset_row.addWidget(self.delete_seller_button)
         self._add_form_row(layout, "field_preset", preset_row)
         self._add_form_row(layout, "field_name", self.seller_name)
         self._add_form_row(layout, "field_street", self.seller_street)
@@ -372,6 +379,7 @@ class InvoiceForm(QWidget):
         preset_row.addWidget(self.customer_preset_combo, stretch=1)
         preset_row.addWidget(self.load_customer_button)
         preset_row.addWidget(self.save_customer_button)
+        preset_row.addWidget(self.delete_customer_button)
         self._add_form_row(layout, "field_preset", preset_row)
         self._add_form_row(layout, "field_name", self.customer_name)
         self._add_form_row(layout, "field_street", self.customer_street)
@@ -488,6 +496,15 @@ class InvoiceForm(QWidget):
         if isinstance(data, dict):
             self._apply_seller_data(data)
 
+    def _delete_selected_seller(self) -> None:
+        data = self.seller_preset_combo.currentData()
+        if not isinstance(data, dict):
+            return
+        name = str(data.get("name", "")).strip()
+        if name and hasattr(self.preset_store, "delete_seller_preset"):
+            self.preset_store.delete_seller_preset(name)
+            self._refresh_party_presets()
+
     def _select_seller_logo(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self,
@@ -507,6 +524,15 @@ class InvoiceForm(QWidget):
         data = self.customer_preset_combo.currentData()
         if isinstance(data, dict):
             self._apply_customer_data(data)
+
+    def _delete_selected_customer(self) -> None:
+        data = self.customer_preset_combo.currentData()
+        if not isinstance(data, dict):
+            return
+        name = str(data.get("name", "")).strip()
+        if name and hasattr(self.preset_store, "delete_customer_preset"):
+            self.preset_store.delete_customer_preset(name)
+            self._refresh_party_presets()
 
     def _apply_selected_item_template(self) -> None:
         template = self._selected_item_template()

@@ -106,6 +106,12 @@ class InvoiceService:
     def save_customer_preset(self, party: dict[str, Any]) -> None:
         self.repository.save_party_preset("customer", party)
 
+    def delete_seller_preset(self, name: str) -> None:
+        self.repository.delete_party_preset("seller", name)
+
+    def delete_customer_preset(self, name: str) -> None:
+        self.repository.delete_party_preset("customer", name)
+
     def list_item_templates(self) -> list[ItemTemplate]:
         return self.repository.list_item_templates()
 

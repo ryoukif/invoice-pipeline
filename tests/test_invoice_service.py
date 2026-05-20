@@ -143,6 +143,10 @@ def test_service_manages_presets_in_database() -> None:
     assert service.list_customer_presets() == [party]
     assert template in service.list_item_templates()
 
+    service.delete_customer_preset("Neue Kundin")
+
+    assert service.list_customer_presets() == []
+
 
 def test_service_migrates_legacy_settings_presets() -> None:
     service = make_service(make_test_dir())
