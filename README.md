@@ -30,17 +30,17 @@ The CLI smoke check is available with:
 python -m app.cli --help
 ```
 
-## Lokale PDF-Erzeugung
+## Local PDF Generation
 
-Die CLI kann eine Beispielrechnung rendern. Mit installierter LaTeX-Toolchain
-(`latexmk` plus XeLaTeX) entsteht eine PDF; ohne TeX-Installation schreibt der
-Befehl die gerenderte `.tex`-Datei und meldet den fehlgeschlagenen PDF-Schritt.
+The CLI can render a sample invoice. With a local LaTeX toolchain installed
+(`latexmk` plus XeLaTeX), it creates a PDF. Without a TeX installation, it
+writes the rendered `.tex` file and reports the failed PDF step.
 
 ```bash
 python -m app.cli render-sample
 ```
 
-Fuer eine gespeicherte Rechnung:
+For a stored invoice:
 
 ```bash
 python -m app.cli create-sample
@@ -48,11 +48,11 @@ python -m app.cli list-invoices
 python -m app.cli render-invoice 1
 ```
 
-Standardpfade:
+Default paths:
 
 - SQLite: `data/invoice_pipeline.sqlite3`
-- Build-Artefakte: `build/`
-- finalisierte Archive: `output/`
+- Build artifacts: `build/`
+- Final archives: `output/`
 
 ## Implemented Scope
 
@@ -72,11 +72,11 @@ The current application supports:
 Current project documentation starts in `docs/README.md` and
 `docs/current_state.md`.
 
-## Bekannte Grenzen
+## Known Limits
 
-- PDF-Erzeugung benoetigt lokal eine funktionsfaehige LaTeX-Installation.
-- Die E-Invoice-Schicht ist nur ein neutrales Mapping-Scaffold und validiert
-  keine XRechnung-, ZUGFeRD-, Factur-X- oder EN16931-Konformitaet.
-- Das PyQt-Frontend ist bewusst schlank und deckt noch keine komplette
-  Stammdatenverwaltung ab.
-- Es gibt keine Nutzer- oder Rechteverwaltung.
+- PDF generation requires a working local LaTeX installation.
+- The e-invoice layer is only a neutral mapping scaffold and does not validate
+  XRechnung, ZUGFeRD, Factur-X, or EN16931 compliance.
+- The PyQt frontend is intentionally compact and does not yet cover full master
+  data management.
+- There is no user or permissions management.
