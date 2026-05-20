@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+from uuid import uuid4
+
+from app.domain.models import Invoice
+from app.rendering.jinja_env import format_decimal_de, format_money_de
+from app.rendering.latex_renderer import build_invoice_context, render_invoice_tex, write_invoice_tex
+
+TEST_TEX_DIR = Path("data") / "test-tex"
+
+
+def sample_invoice() -> Invoice:
+    return Invoice.model_validate(
+        {
+            "schema_version": "1.0",
+            "status": "FINAL",
+            "currency": "EUR",
+            "invoice_number": "2026-0001",
+            "seller": {
+                "name": "Beispiel Studio",
+                "address": {
+                    "street": "Musterstrasse 1",
+                    "postal_code": "12345",
+                    "city": "Musterstadt",
+                    "country": "DE",
+                },
+                "email": "rechnung@example.com",
+                "vat_id": "DE123456789",
+                "iban": "DE02120300000000202051",
+            },
+            "customer": {
+                "name": "Muster GmbH & Co. KG_#{}",
+                "address": {
+                    "street": "Kundenweg 5",
+                    "postal_code": "54321",
+                    "city": "Kundenstadt",
+                    "country": "DE",
+                },
+            },
+            "issue_date": "2026-05-20",
+            "service_date": "2026-05-20",
+            "buyer_reference": "BR-42",
+            "items": [
+                {
+                    "description": "Beratung & Konzeption 50%_#{}",
+                    "quantity": "2.0",
+                    "unit": "h",
+                    "unit_price": "75.00",
+                    "vat_rate": "0.19",
+                },
+                {
+                    "description": "Dokumentation",
+                    "quantity": "1.0",
+                    "unit": "pauschal",
+                    "unit_price": "120.00",
+                    "vat_rate": "0.19",
+                },
+            ],
+            "payment_terms": "Bitte innerhalb von 14 Tagen ueberweisen.",
+            "notes": "Danke & bis bald.",
+        }
+    )
+
+
+def test_german_number_formatting() -> None:
+    assert format_decimal_de(Decimal("2.0")) == "2"
+    assert format_decimal_de(Decimal("19.50")) == "19,5"
+    assert format_money_de(Decimal("1234.5")) == "1.234,50 EUR"
+
+
+def test_build_invoice_context_contains_plain_template_data() -> None:
+    context = build_invoice_context(sample_invoice())
+
+    invoice = context["invoice"]
+    assert invoice["number"] == "2026-0001"
+    assert invoice["seller"]["address_lines"] == ["Musterstrasse 1", "12345 Musterstadt", "DE"]
+    assert invoice["line_items"][0]["net_total"] == Decimal("150.00")
+    assert set(invoice) >= {"customer", "line_items", "totals", "vat_breakdown"}
+
+
+def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
+    rendered = render_invoice_tex(sample_invoice())
+
+    assert r"\documentclass" in rendered
+    assert "Rechnungsnummer:" in rendered
+    assert "2026-0001" in rendered
+    assert r"Muster GmbH \& Co. KG\_\#\{\}" in rendered
+    assert r"Beratung \& Konzeption 50\%\_\#\{\}" in rendered
+    assert "321,30 EUR" in rendered
+    assert "20.05.2026" in rendered
+    assert r"\VAR{" not in rendered
+    assert r"\BLOCK{" not in rendered
+
+
+def test_write_invoice_tex_writes_rendered_file() -> None:
+    TEST_TEX_DIR.mkdir(parents=True, exist_ok=True)
+    output_path = TEST_TEX_DIR / f"{uuid4()}.tex"
+
+    result = write_invoice_tex(sample_invoice(), output_path)
+
+    assert result == output_path
+    assert output_path.read_text(encoding="utf-8").startswith("% !TeX program = xelatex")
