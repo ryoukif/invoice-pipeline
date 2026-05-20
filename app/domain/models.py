@@ -31,12 +31,15 @@ class Address(DomainModel):
     street: str = Field(min_length=1)
     postal_code: str = Field(min_length=1)
     city: str = Field(min_length=1)
-    country: str = Field(default="DE", min_length=2, max_length=2)
+    country: str | None = Field(default="DE", min_length=2, max_length=2)
 
-    @field_validator("country")
+    @field_validator("country", mode="before")
     @classmethod
-    def normalize_country(cls, value: str) -> str:
-        return value.upper()
+    def normalize_country(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized.upper() if normalized else None
 
 
 class Party(DomainModel):

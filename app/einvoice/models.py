@@ -18,7 +18,7 @@ class EinvoiceAddress(BaseModel):
     street: str
     postal_code: str
     city: str
-    country: str
+    country: str | None = None
 
 
 class EinvoiceParty(BaseModel):

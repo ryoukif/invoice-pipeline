@@ -95,7 +95,7 @@ class InvoiceForm(QWidget):
                 "street": self.seller_street.text().strip(),
                 "postal_code": self.seller_postal_code.text().strip(),
                 "city": self.seller_city.text().strip(),
-                "country": self.seller_country.text().strip() or "DE",
+                "country": self.seller_country.text().strip() or None,
             },
             "phone": self.seller_phone.text().strip() or None,
             "email": self.seller_email.text().strip() or None,
@@ -113,7 +113,7 @@ class InvoiceForm(QWidget):
                 "street": self.customer_street.text().strip(),
                 "postal_code": self.customer_postal_code.text().strip(),
                 "city": self.customer_city.text().strip(),
-                "country": self.customer_country.text().strip() or "DE",
+                "country": self.customer_country.text().strip() or None,
             },
             "email": self.customer_email.text().strip() or None,
             "vat_id": self.customer_vat_id.text().strip() or None,
@@ -124,7 +124,7 @@ class InvoiceForm(QWidget):
         self.seller_street.setText(invoice.seller.address.street)
         self.seller_postal_code.setText(invoice.seller.address.postal_code)
         self.seller_city.setText(invoice.seller.address.city)
-        self.seller_country.setText(invoice.seller.address.country)
+        self.seller_country.setText(invoice.seller.address.country or "")
         self.seller_phone.setText(invoice.seller.phone or "")
         self.seller_email.setText(invoice.seller.email or "")
         self.seller_tax_id.setText(invoice.seller.tax_id or "")
@@ -137,7 +137,7 @@ class InvoiceForm(QWidget):
         self.customer_street.setText(invoice.customer.address.street)
         self.customer_postal_code.setText(invoice.customer.address.postal_code)
         self.customer_city.setText(invoice.customer.address.city)
-        self.customer_country.setText(invoice.customer.address.country)
+        self.customer_country.setText(invoice.customer.address.country or "")
         self.customer_email.setText(invoice.customer.email or "")
         self.customer_vat_id.setText(invoice.customer.vat_id or "")
 
@@ -545,7 +545,7 @@ class InvoiceForm(QWidget):
             self.seller_street.setText(str(address.get("street", "")))
             self.seller_postal_code.setText(str(address.get("postal_code", "")))
             self.seller_city.setText(str(address.get("city", "")))
-            self.seller_country.setText(str(address.get("country", "DE")))
+            self.seller_country.setText(str(address.get("country") or ""))
         self.seller_phone.setText(str(data.get("phone") or ""))
         self.seller_email.setText(str(data.get("email") or ""))
         self.seller_tax_id.setText(str(data.get("tax_id") or ""))
@@ -561,7 +561,7 @@ class InvoiceForm(QWidget):
             self.customer_street.setText(str(address.get("street", "")))
             self.customer_postal_code.setText(str(address.get("postal_code", "")))
             self.customer_city.setText(str(address.get("city", "")))
-            self.customer_country.setText(str(address.get("country", "DE")))
+            self.customer_country.setText(str(address.get("country") or ""))
         self.customer_email.setText(str(data.get("email") or ""))
         self.customer_vat_id.setText(str(data.get("vat_id") or ""))
 

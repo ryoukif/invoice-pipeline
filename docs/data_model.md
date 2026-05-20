@@ -22,7 +22,8 @@ SQLite also stores UI-editable business presets:
 
 `Party` contains name and address data plus optional contact and business
 metadata: phone, email, tax number, VAT ID, IBAN, BIC, and a local seller logo
-path used by the PDF renderer.
+path used by the PDF renderer. Address countries can be left blank; blank
+countries are omitted from rendered address blocks.
 
 ## Invoice Fields
 

@@ -91,6 +91,18 @@ def test_build_invoice_context_contains_plain_template_data() -> None:
     assert set(invoice) >= {"customer", "line_items", "totals", "vat_breakdown"}
 
 
+def test_blank_country_is_omitted_from_address_lines() -> None:
+    data = sample_invoice().model_dump(mode="json")
+    data["seller"]["address"]["country"] = ""  # type: ignore[index]
+    data["customer"]["address"]["country"] = None  # type: ignore[index]
+    invoice = Invoice.model_validate(data)
+
+    context = build_invoice_context(invoice)
+
+    assert context["invoice"]["seller"]["address_lines"] == ["Musterstrasse 1", "12345 Musterstadt"]
+    assert context["invoice"]["customer"]["address_lines"] == ["Kundenweg 5", "54321 Kundenstadt"]
+
+
 def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
     rendered = render_invoice_tex(sample_invoice())
 
@@ -108,6 +120,7 @@ def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
     assert "USt-IdNr.: DE123456789" not in rendered
     assert "BIC: BYLADEM1001" in rendered
     assert "Rechnungsbetrag:" in rendered
+    assert r"\noindent Tel.: +49 30 123456" in rendered
     assert "MwSt. & Netto & Steuer & Brutto" not in rendered
     assert r"\VAR{" not in rendered
     assert r"\BLOCK{" not in rendered

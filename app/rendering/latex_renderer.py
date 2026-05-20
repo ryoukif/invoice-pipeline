@@ -102,11 +102,12 @@ def _party_context(
 
 
 def _address_lines(address: Address) -> list[str]:
-    return [
+    lines = [
         address.street,
         f"{address.postal_code} {address.city}",
         address.country,
     ]
+    return [line for line in lines if line]
 
 
 def _item_type_label_de(item_type: str) -> str:

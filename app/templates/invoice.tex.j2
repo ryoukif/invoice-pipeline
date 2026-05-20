@@ -25,6 +25,7 @@
 
 \noindent
 \begin{minipage}[t]{0.46\linewidth}
+\vspace{0pt}
 \textbf{\VAR{ invoice.customer.name | latex }}\\
 \BLOCK{ for line in invoice.customer.address_lines }
 \VAR{ line | latex }\\
@@ -33,20 +34,22 @@
 \hfill
 \begin{minipage}[t]{0.50\linewidth}
 \begin{minipage}[t]{0.62\linewidth}
+\vspace{0pt}
 \textbf{\VAR{ invoice.seller.name | latex }}\\
 \BLOCK{ for line in invoice.seller.address_lines }
 \VAR{ line | latex }\\
 \BLOCK{ endfor }
 \vspace{0.8em}
 \BLOCK{ if invoice.seller.phone }
-Tel.: \VAR{ invoice.seller.phone | latex }\\
+\noindent Tel.: \VAR{ invoice.seller.phone | latex }\\
 \BLOCK{ endif }
 \BLOCK{ if invoice.seller.email }
-E-Mail: \VAR{ invoice.seller.email | latex }
+\noindent E-Mail: \VAR{ invoice.seller.email | latex }
 \BLOCK{ endif }
 \end{minipage}
 \hfill
 \begin{minipage}[t]{0.32\linewidth}
+\vspace{0pt}
 \raggedleft
 \BLOCK{ if invoice.seller.logo_path }
 \includegraphics[width=\linewidth,height=22mm,keepaspectratio]{\VAR{ invoice.seller.logo_path | latex_path }}
