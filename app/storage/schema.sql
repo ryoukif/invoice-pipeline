@@ -1,0 +1,39 @@
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT OR IGNORE INTO schema_migrations (version, name)
+VALUES (1, 'initial_storage_schema');
+
+CREATE TABLE IF NOT EXISTS invoices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_number TEXT UNIQUE,
+    status TEXT NOT NULL,
+    customer_name TEXT NOT NULL,
+    issue_date TEXT NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'EUR',
+    snapshot_json TEXT NOT NULL,
+    pdf_path TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    finalized_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS invoice_sequences (
+    year INTEGER PRIMARY KEY,
+    last_number INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_invoice_number
+    ON invoices (invoice_number);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_customer_name
+    ON invoices (customer_name);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_issue_date
+    ON invoices (issue_date);
+
+CREATE INDEX IF NOT EXISTS idx_invoices_status
+    ON invoices (status);
