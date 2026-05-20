@@ -1,147 +1,47 @@
-# Invoice Pipeline – Codex Workpackage Pack
+# Invoice Pipeline
 
-Ziel: Eine zukunftssichere Pipeline für Kundenrechnungen mit **PyQt + SQLite + Pydantic + Jinja2 + XeLaTeX**.
+Python scaffold for a future-ready invoice pipeline.
 
-Die Anwendung soll zuerst zuverlässig **klassische PDF-Rechnungen** erzeugen. Die Architektur muss aber so vorbereitet werden, dass später **ZUGFeRD/Factur-X/XRechnung** ergänzt werden kann, ohne die Kernlogik neu zu schreiben.
+The MVP will create classic PDF invoices first. The architecture keeps the
+validated domain model as the source of truth so later XRechnung, ZUGFeRD, or
+Factur-X exports can be added without rewriting UI or core workflows.
 
-## Zielarchitektur
+## Installation
 
-```text
-PyQt UI
-  ↓
-Application Services
-  ↓
-Pydantic Domain Models
-  ↓
-SQLite Repository
-  ↓
-Invoice Snapshot / JSON Export
-  ↓
-Jinja2-LaTeX Renderer
-  ↓
-XeLaTeX / latexmk Compiler
-  ↓
-PDF Output + Archive
-  ↓
-future: EN16931 XML + ZUGFeRD/Factur-X
+Use Python 3.12 or newer.
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -e .
 ```
 
-## Grundprinzipien
+## Tests
 
-1. **Das Datenmodell ist die Wahrheit.**  
-   PDF, XML und spätere Exporte werden aus denselben validierten Pydantic-Modellen erzeugt.
-
-2. **Die UI enthält keine Geschäftslogik.**  
-   PyQt sammelt Eingaben und ruft Services auf.
-
-3. **Finalisierte Rechnungen sind unveränderliche Snapshots.**  
-   Nach Finalisierung werden PDF, JSON-Snapshot und später XML archiviert.
-
-4. **Rechnungsnummern werden transaktional vergeben.**  
-   Keine Nummer darf doppelt entstehen. Keine Nummer darf heimlich wiederverwendet werden.
-
-5. **Rendering ist austauschbar.**  
-   Heute: LaTeX/PDF. Später: XML, ZUGFeRD, HTML-Vorschau.
-
-6. **Codex arbeitet in kleinen, prüfbaren Slices.**  
-   Jeder Workpackage hat klare Dateien, Tests und Akzeptanzkriterien.
-
-## Vorgeschlagene Projektstruktur
-
-```text
-invoice_pipeline/
-  pyproject.toml
-  README.md
-  app/
-    __init__.py
-    main.py
-    cli.py
-    config.py
-
-    domain/
-      __init__.py
-      models.py
-      money.py
-      invoice_calculation.py
-      invoice_numbering.py
-
-    services/
-      __init__.py
-      invoice_service.py
-      render_service.py
-      archive_service.py
-
-    storage/
-      __init__.py
-      db.py
-      migrations.py
-      repositories.py
-      schema.sql
-
-    rendering/
-      __init__.py
-      jinja_env.py
-      latex_escape.py
-      latex_renderer.py
-      tex_compiler.py
-
-    ui/
-      __init__.py
-      main_window.py
-      invoice_form.py
-      customer_widgets.py
-      item_table_model.py
-
-    templates/
-      invoice.tex.j2
-
-    assets/
-      logo.pdf
-
-  tests/
-    test_money.py
-    test_invoice_calculation.py
-    test_invoice_numbering.py
-    test_latex_escape.py
-    test_latex_renderer.py
-    test_repository.py
-
-  data/
-    .gitkeep
-
-  output/
-    .gitkeep
-
-  build/
-    .gitkeep
+```bash
+python -m pytest
 ```
 
-## Empfohlene Umsetzung
+The CLI smoke check is available with:
 
-Arbeite die Workpackages in dieser Reihenfolge ab:
+```bash
+python -m app.cli --help
+```
 
-1. `WP00_project_scaffold.md`
-2. `WP01_domain_models.md`
-3. `WP02_sqlite_storage.md`
-4. `WP03_invoice_numbering.md`
-5. `WP04_jinja_latex_renderer.md`
-6. `WP05_tex_compiler.md`
-7. `WP06_invoice_service.md`
-8. `WP07_pyqt_ui.md`
-9. `WP08_cli_batch_rendering.md`
-10. `WP09_archive_and_audit.md`
-11. `WP10_future_einvoice_extension.md`
-12. `WP11_tests_quality.md`
+## MVP Goal
 
-## Definition of Done
+The first stable MVP should support:
 
-Das Projekt gilt als erster stabiler MVP, wenn:
+- entering an invoice through PyQt,
+- calculating line items, VAT, and totals with `Decimal`,
+- assigning a transactional invoice number,
+- rendering a PDF through Jinja2, LaTeX, and XeLaTeX,
+- archiving the finalized JSON snapshot and PDF,
+- persisting invoice data in SQLite,
+- keeping UI, domain, storage, services, and rendering separated.
 
-- eine Rechnung über PyQt angelegt werden kann,
-- Positionen mit Menge, Einzelpreis, MwSt. berechnet werden,
-- eine fortlaufende Rechnungsnummer vergeben wird,
-- ein PDF über XeLaTeX erzeugt wird,
-- die Rechnung als finalisierter JSON-Snapshot archiviert wird,
-- SQLite die Rechnung dauerhaft speichert,
-- zentrale Logik mit Tests abgedeckt ist,
-- Rendering und spätere E-Rechnung technisch klar getrennt sind.
+## Documentation
+
+The detailed workpackage plan and architecture notes live in `docs/`.
+Implementation should follow the workpackages in order, starting with
+`docs/workpackages/WP00_project_scaffold.md`.

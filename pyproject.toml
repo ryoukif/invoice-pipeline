@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "invoice-pipeline"
+version = "0.1.0"
+description = "A future-ready invoice pipeline for PDF invoices and later e-invoice formats."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "jinja2>=3.1",
+    "pydantic>=2.0",
+    "PyQt6>=6.7",
+    "pytest>=8.0",
+]
+
+[project.scripts]
+invoice-pipeline = "app.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+addopts = "-p no:cacheprovider"
+testpaths = ["tests"]
+pythonpath = ["."]
