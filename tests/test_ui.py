@@ -9,14 +9,16 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from pydantic import ValidationError
 from PyQt6.QtCore import QSettings, Qt
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from app import __version__
+from app.domain.models import Invoice, InvoiceStatus
 from app.services.invoice_service import InvoiceServiceError
 from app.ui.invoice_form import InvoiceForm
 from app.ui.item_table_model import InvoiceItemTableModel
-from app.ui.main_window import MainWindow
+from app.ui.main_window import MainWindow, _messages_from_exception
 from app.ui.presets import note_snippet_by_key, payment_snippet_by_key, tax_preset_by_key
 from app.ui.settings import UiSettings
 
@@ -73,6 +75,17 @@ def test_item_table_model_adds_edits_and_removes_rows(qt_app: QApplication) -> N
     assert model.data(model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "0.00"
 
 
+def test_item_table_model_calculates_totals_before_description(qt_app: QApplication) -> None:
+    model = InvoiceItemTableModel()
+    model.add_empty_row()
+
+    model.setData(model.index(0, 2), "3")
+    model.setData(model.index(0, 4), "100.00")
+
+    assert model.data(model.index(0, 6), Qt.ItemDataRole.DisplayRole) == "300.00"
+    assert model.data(model.index(0, 7), Qt.ItemDataRole.DisplayRole) == "357.00"
+
+
 def test_invoice_form_collects_invoice_data(qt_app: QApplication) -> None:
     form = InvoiceForm()
     form.customer_name.setText("Muster GmbH")
@@ -100,6 +113,16 @@ def test_invoice_form_ignores_blank_default_item(qt_app: QApplication) -> None:
     data = form.collect_invoice_data()
 
     assert data["items"] == []
+
+
+def test_invoice_form_keeps_partially_filled_item_for_validation(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+    form.item_model.setData(form.item_model.index(0, 4), "75.00")
+
+    data = form.collect_invoice_data()
+
+    assert len(data["items"]) == 1
+    assert data["items"][0]["description"] == ""
 
 
 def test_invoice_form_uses_sidebar_pages(qt_app: QApplication) -> None:
@@ -267,6 +290,25 @@ def test_main_window_shows_service_errors(qt_app: QApplication) -> None:
         window.save_draft()
 
     assert "save failed" in window.form.errors.toPlainText()
+
+
+def test_main_window_explains_missing_line_item_description(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+    form.customer_name.setText("Muster GmbH")
+    form.customer_street.setText("Kundenweg 5")
+    form.customer_postal_code.setText("54321")
+    form.customer_city.setText("Kundenstadt")
+    form.item_model.setData(form.item_model.index(0, 4), "75.00")
+
+    payload = form.collect_invoice_data()
+    payload["status"] = InvoiceStatus.DRAFT.value
+    payload["invoice_number"] = None
+
+    with pytest.raises(ValidationError) as exc_info:
+        Invoice.model_validate(payload)
+
+    messages = _messages_from_exception(exc_info.value)
+    assert messages == ["Position 1: Beschreibung fehlt."]
 
 
 def test_ui_modules_do_not_import_storage_or_rendering_internals() -> None:

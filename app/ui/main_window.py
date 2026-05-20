@@ -218,10 +218,33 @@ class MainWindow(QMainWindow):
 def _messages_from_exception(exc: Exception) -> list[str]:
     if isinstance(exc, ValidationError):
         return [
-            f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}"
+            _validation_message(error)
             for error in exc.errors()
         ]
     return [str(exc)]
+
+
+def _validation_message(error: dict[str, object]) -> str:
+    loc = tuple(error.get("loc", ()))
+    message = str(error.get("msg", "ungültiger Wert"))
+    if len(loc) >= 3 and loc[0] == "items" and isinstance(loc[1], int):
+        row_number = loc[1] + 1
+        field_name = _item_field_label(str(loc[2]))
+        if error.get("type") == "string_too_short":
+            return f"Position {row_number}: {field_name} fehlt."
+        return f"Position {row_number}: {field_name} ist ungültig ({message})."
+    return f"{'.'.join(str(part) for part in loc)}: {message}"
+
+
+def _item_field_label(field: str) -> str:
+    return {
+        "description": "Beschreibung",
+        "quantity": "Menge",
+        "unit": "Einheit",
+        "unit_price": "Einzelpreis netto",
+        "vat_rate": "MwSt.",
+        "item_type": "Art",
+    }.get(field, field)
 
 
 def create_main_window(db_path: Path | None = None) -> MainWindow:

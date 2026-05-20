@@ -211,7 +211,7 @@ def test_finalization_rejects_empty_draft_before_allocating_number() -> None:
     data = sample_invoice_data()
     data["items"] = []
 
-    with pytest.raises(InvoiceServiceError, match="line items"):
+    with pytest.raises(InvoiceServiceError, match="keine abrechenbare Position"):
         service.finalize_invoice(service.create_draft(data))
 
     assert allocator_called is False

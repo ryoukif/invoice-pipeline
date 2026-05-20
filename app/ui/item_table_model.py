@@ -9,6 +9,7 @@ from typing import Any
 from PyQt6.QtCore import QAbstractTableModel, QModelIndex, Qt
 
 from app.domain.models import InvoiceItem
+from app.domain.money import quantize_money
 from app.ui.i18n import DEFAULT_LANGUAGE, translate
 
 
@@ -41,6 +42,14 @@ class InvoiceItemRow:
             "unit_price": self.unit_price,
             "vat_rate": self.vat_rate,
         }
+
+    def is_blank(self) -> bool:
+        return (
+            not self.description.strip()
+            and _decimal_equals(self.quantity, Decimal("1.0"))
+            and self.unit.strip() == "h"
+            and _decimal_equals(self.unit_price, Decimal("0.00"))
+        )
 
 
 class InvoiceItemTableModel(QAbstractTableModel):
@@ -181,7 +190,7 @@ class InvoiceItemTableModel(QAbstractTableModel):
         )
 
     def items_as_dicts(self) -> list[dict[str, str]]:
-        return [row.to_dict() for row in self._rows if row.description.strip()]
+        return [row.to_dict() for row in self._rows if not row.is_blank()]
 
     def _value_for(self, row: InvoiceItemRow, column: int) -> str:
         match column:
@@ -212,16 +221,35 @@ def _normalize_item_type(value: str) -> str:
 
 
 def _line_net_total(row: InvoiceItemRow) -> str:
-    try:
-        item = InvoiceItem.model_validate(row.to_dict())
-    except (InvalidOperation, ValueError):
-        return ""
-    return f"{item.net_total:.2f}"
+    totals = _line_totals(row)
+    return "" if totals is None else f"{totals[0]:.2f}"
 
 
 def _line_gross_total(row: InvoiceItemRow) -> str:
+    totals = _line_totals(row)
+    return "" if totals is None else f"{totals[1]:.2f}"
+
+
+def _line_totals(row: InvoiceItemRow) -> tuple[Decimal, Decimal] | None:
     try:
-        item = InvoiceItem.model_validate(row.to_dict())
+        quantity = _to_decimal(row.quantity)
+        unit_price = _to_decimal(row.unit_price)
+        vat_rate = _to_decimal(row.vat_rate)
     except (InvalidOperation, ValueError):
-        return ""
-    return f"{item.gross_total:.2f}"
+        return None
+    if quantity <= 0 or unit_price < 0 or vat_rate < 0:
+        return None
+    net_total = quantize_money(quantity * unit_price)
+    vat_amount = quantize_money(net_total * vat_rate)
+    return net_total, quantize_money(net_total + vat_amount)
+
+
+def _to_decimal(value: str) -> Decimal:
+    return Decimal(value.strip())
+
+
+def _decimal_equals(value: str, expected: Decimal) -> bool:
+    try:
+        return _to_decimal(value) == expected
+    except (InvalidOperation, ValueError):
+        return False

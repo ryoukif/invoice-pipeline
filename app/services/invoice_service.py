@@ -85,7 +85,12 @@ class InvoiceService:
         if draft_invoice.invoice_number is not None:
             raise InvoiceServiceError("Draft invoice already has an invoice number")
         if not draft_invoice.items:
-            raise InvoiceServiceError("Cannot finalize an invoice without line items")
+            raise InvoiceServiceError(
+                "Es ist keine abrechenbare Position vorhanden. Bitte fülle unter "
+                "'Positionen' mindestens eine Zeile mit Beschreibung, Menge, "
+                "Einheit, Einzelpreis netto und MwSt. aus. Leere Zeilen werden "
+                "ignoriert."
+            )
 
         try:
             invoice_number = self.number_allocator(self.repository.db_path, draft_invoice.issue_date.year)
