@@ -156,11 +156,11 @@ def test_invoice_form_ignores_blank_default_item(qt_app: QApplication) -> None:
 
 def test_invoice_form_keeps_blank_country_optional(qt_app: QApplication) -> None:
     form = InvoiceForm()
-    form.seller_country.clear()
-    form.customer_country.clear()
 
     data = form.collect_invoice_data()
 
+    assert form.seller_country.text() == ""
+    assert form.customer_country.text() == ""
     assert data["seller"]["address"]["country"] is None
     assert data["customer"]["address"]["country"] is None
 
