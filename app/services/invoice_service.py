@@ -1,0 +1,136 @@
+"""Application workflows for invoices."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from app.config import DATA_DIR
+from app.domain.models import Invoice, InvoiceSnapshot, InvoiceStatus
+from app.services.archive_service import ArchiveService
+from app.services.render_service import RenderService
+from app.storage.repositories import (
+    InvoiceRecord,
+    InvoiceRepository,
+    allocate_next_invoice_number,
+)
+
+NumberAllocator = Callable[[Path, int], str]
+
+
+class InvoiceServiceError(RuntimeError):
+    """Raised when an invoice workflow cannot be completed."""
+
+
+@dataclass(frozen=True)
+class FinalizedInvoice:
+    invoice_id: int
+    snapshot: InvoiceSnapshot
+    tex_path: Path
+    pdf_path: Path
+
+
+class InvoiceService:
+    def __init__(
+        self,
+        repository: InvoiceRepository,
+        render_service: RenderService,
+        archive_service: ArchiveService,
+        number_allocator: NumberAllocator = allocate_next_invoice_number,
+    ) -> None:
+        self.repository = repository
+        self.render_service = render_service
+        self.archive_service = archive_service
+        self.number_allocator = number_allocator
+
+    @classmethod
+    def from_paths(
+        cls,
+        db_path: Path = DATA_DIR / "invoice_pipeline.sqlite3",
+        build_root: Path | None = None,
+        output_root: Path | None = None,
+    ) -> InvoiceService:
+        repository = InvoiceRepository(db_path)
+        render_service = RenderService() if build_root is None else RenderService(build_root=build_root)
+        archive_service = ArchiveService() if output_root is None else ArchiveService(output_root=output_root)
+        return cls(repository, render_service, archive_service)
+
+    def create_draft(self, data: dict[str, Any]) -> Invoice:
+        payload = dict(data)
+        payload["status"] = InvoiceStatus.DRAFT.value
+        payload["invoice_number"] = None
+        return Invoice.model_validate(payload)
+
+    def save_draft(self, invoice: Invoice) -> int:
+        if invoice.status is not InvoiceStatus.DRAFT:
+            raise InvoiceServiceError("Only draft invoices can be saved as drafts")
+        if invoice.invoice_number is not None:
+            raise InvoiceServiceError("Draft invoices must not have a final invoice number")
+        return self.repository.save(InvoiceSnapshot(invoice=invoice))
+
+    def load_draft(self, invoice_id: int) -> Invoice:
+        record = self._require_record(invoice_id)
+        if record.status is not InvoiceStatus.DRAFT:
+            raise InvoiceServiceError("Only draft invoices can be loaded for editing")
+        return record.snapshot.invoice
+
+    def finalize_invoice(self, draft_invoice: Invoice) -> FinalizedInvoice:
+        if draft_invoice.status is not InvoiceStatus.DRAFT:
+            raise InvoiceServiceError("Only draft invoices can be finalized")
+        if draft_invoice.invoice_number is not None:
+            raise InvoiceServiceError("Draft invoice already has an invoice number")
+        if not draft_invoice.items:
+            raise InvoiceServiceError("Cannot finalize an invoice without line items")
+
+        try:
+            invoice_number = self.number_allocator(self.repository.db_path, draft_invoice.issue_date.year)
+        except Exception as exc:
+            raise InvoiceServiceError(f"Could not allocate invoice number: {exc}") from exc
+
+        final_invoice = _replace_invoice_state(
+            draft_invoice,
+            status=InvoiceStatus.FINAL,
+            invoice_number=invoice_number,
+        )
+        snapshot = InvoiceSnapshot(invoice=final_invoice)
+
+        try:
+            pdf_build_path = self.render_service.render_pdf(final_invoice)
+            archived_pdf_path = self.archive_service.store_final_pdf(final_invoice, pdf_build_path)
+            invoice_id = self.repository.save(snapshot, pdf_path=archived_pdf_path)
+        except Exception as exc:
+            raise InvoiceServiceError(f"Could not finalize invoice {invoice_number}: {exc}") from exc
+
+        return FinalizedInvoice(
+            invoice_id=invoice_id,
+            snapshot=snapshot,
+            tex_path=self.render_service.tex_path_for(final_invoice),
+            pdf_path=archived_pdf_path,
+        )
+
+    def rerender_pdf_from_snapshot(self, snapshot: InvoiceSnapshot) -> Path:
+        if snapshot.invoice.status is not InvoiceStatus.FINAL:
+            raise InvoiceServiceError("Only finalized snapshots can be re-rendered as PDFs")
+        return self.render_service.render_pdf_from_snapshot(snapshot.invoice)
+
+    def _require_record(self, invoice_id: int) -> InvoiceRecord:
+        record = self.repository.get(invoice_id)
+        if record is None:
+            raise InvoiceServiceError(f"Invoice record not found: {invoice_id}")
+        return record
+
+
+def _replace_invoice_state(
+    invoice: Invoice,
+    status: InvoiceStatus,
+    invoice_number: str | None,
+) -> Invoice:
+    data = invoice.model_dump(
+        mode="python",
+        exclude={"totals", "vat_breakdown"},
+        exclude_none=True,
+    )
+    data["status"] = status.value
+    data["invoice_number"] = invoice_number
+    return Invoice.model_validate(data)
