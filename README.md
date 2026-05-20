@@ -72,9 +72,6 @@ The current application supports:
 Current project documentation starts in `docs/README.md` and
 `docs/current_state.md`.
 
-The completed workpackage files in `docs/workpackages/` are implementation
-history, not the active source of truth.
-
 ## Bekannte Grenzen
 
 - PDF-Erzeugung benoetigt lokal eine funktionsfaehige LaTeX-Installation.

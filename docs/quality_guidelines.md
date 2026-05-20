@@ -1,12 +1,14 @@
-# Implementation Status Notes
+# Quality Guidelines
 
-This file replaces the old developer prompt notes with current implementation
-constraints. For the full state snapshot, see `docs/current_state.md`.
+These rules describe current engineering constraints for the invoice pipeline.
 
-## Pydantic and Serialization
+## Domain and Serialization
 
-The domain and e-invoice scaffold use Pydantic v2 models. Invoice snapshots are
-stored as JSON, and Decimal values serialize as strings.
+- Use Pydantic v2 models for domain data.
+- Keep `app/domain` free of UI, SQLite, rendering, and external e-invoice
+  library dependencies.
+- Store invoice snapshots as JSON.
+- Serialize Decimal values as strings.
 
 ## Money Rules
 
@@ -23,7 +25,7 @@ stored as JSON, and Decimal values serialize as strings.
 
 ## Rendering Rules
 
-- All user-controlled text must pass through LaTeX escaping before it is written
+- User-controlled text must pass through LaTeX escaping before it is written
   into the template.
 - Tests must not require a real TeX installation.
 - Full TeX integration remains optional and should be skipped when `latexmk` is
@@ -41,9 +43,9 @@ stored as JSON, and Decimal values serialize as strings.
 - Do not describe its output as XRechnung-, ZUGFeRD-, Factur-X-, or
   EN16931-compliant until real generation and validator-backed checks exist.
 
-## Current Local Assumptions
+## Current Assumptions
 
 - Language and formatting: German invoice output.
 - Currency default: `EUR`.
-- Single-user local SQLite runtime.
+- Runtime model: single-user local SQLite.
 - No authentication or authorization layer.

@@ -1,8 +1,6 @@
 # Current State
 
-This document is the active snapshot of the repository after WP00-WP11.
-The older workpackage files remain useful history, but they are not the
-primary description of the implementation anymore.
+This document is the active snapshot of the repository.
 
 ## Implemented Capabilities
 
