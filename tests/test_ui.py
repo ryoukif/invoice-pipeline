@@ -219,6 +219,10 @@ def test_invoice_form_applies_payment_and_note_snippets(qt_app: QApplication) ->
 
     assert "bar erhalten" in form.payment_terms_edit.toPlainText()
 
+    form.apply_payment_snippet(payment_snippet_by_key("payment_paypal_received"))
+
+    assert "PayPal erhalten" in form.payment_terms_edit.toPlainText()
+
 
 def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> None:
     settings = make_ui_settings()

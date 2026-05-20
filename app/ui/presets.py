@@ -85,6 +85,12 @@ PAYMENT_SNIPPETS = [
         label_en="Cash payment",
         text="Betrag dankend bar erhalten.",
     ),
+    TextSnippet(
+        key="payment_paypal_received",
+        label_de="PayPal erhalten",
+        label_en="PayPal received",
+        text="Betrag dankend per PayPal erhalten.",
+    ),
 ]
 
 NOTE_SNIPPETS = [
