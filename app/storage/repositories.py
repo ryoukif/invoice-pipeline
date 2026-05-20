@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from app.domain.invoice_numbering import format_invoice_number
 from app.domain.models import InvoiceSnapshot, InvoiceStatus
 from app.storage.db import connect, initialize_database
 
@@ -113,6 +114,30 @@ def save_invoice_snapshot(
 ) -> int:
     """Convenience wrapper for small scripts and tests."""
     return InvoiceRepository(db_path).save(snapshot, pdf_path=pdf_path)
+
+
+def allocate_next_invoice_number(db_path: Path, year: int) -> str:
+    """Atomically increment and return the next invoice number for a year."""
+    format_invoice_number(year, 1)
+    initialize_database(db_path)
+    with connect(db_path) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT last_number FROM invoice_sequences WHERE year = ?",
+            (year,),
+        ).fetchone()
+        next_number = 1 if row is None else int(row["last_number"]) + 1
+        invoice_number = format_invoice_number(year, next_number)
+        connection.execute(
+            """
+            INSERT INTO invoice_sequences (year, last_number)
+            VALUES (?, ?)
+            ON CONFLICT(year) DO UPDATE SET last_number = excluded.last_number
+            """,
+            (year, next_number),
+        )
+
+    return invoice_number
 
 
 def _record_from_row(row: sqlite3.Row) -> InvoiceRecord:
