@@ -94,8 +94,30 @@ def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
     assert "Dienstleistung" in rendered
     assert "321,30 EUR" in rendered
     assert "20.05.2026" in rendered
+    assert "USt-IdNr.: DE123456789" in rendered
+    assert "& USt-IdNr.:" not in rendered
     assert r"\VAR{" not in rendered
     assert r"\BLOCK{" not in rendered
+
+
+def test_small_business_invoice_suppresses_seller_tax_identifier() -> None:
+    data = sample_invoice().model_dump(mode="json")
+    data["items"][0]["vat_rate"] = "0.00"
+    data["items"][1]["vat_rate"] = "0.00"
+    data["notes"] = "Keine Umsatzsteuer gemäß § 19 UStG."
+    invoice = Invoice.model_validate(data)
+
+    rendered = render_invoice_tex(invoice)
+
+    assert "DE123456789" not in rendered
+    assert "Keine Umsatzsteuer" in rendered
+
+
+def test_empty_customer_optional_fields_do_not_render_empty_labels() -> None:
+    rendered = render_invoice_tex(sample_invoice())
+
+    assert "USt-IdNr.:  " not in rendered
+    assert r"\VAR{ invoice.customer" not in rendered
 
 
 def test_write_invoice_tex_writes_rendered_file() -> None:

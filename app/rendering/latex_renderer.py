@@ -17,7 +17,10 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
         "invoice": {
             "number": invoice.invoice_number or "ENTWURF",
             "currency": invoice.currency,
-            "seller": _party_context(invoice.seller),
+            "seller": _party_context(
+                invoice.seller,
+                suppress_tax_identifiers=_is_small_business_invoice(invoice),
+            ),
             "customer": _party_context(invoice.customer),
             "issue_date": invoice.issue_date,
             "service_date": invoice.service_date,
@@ -78,13 +81,16 @@ def write_invoice_tex(
     return output_path
 
 
-def _party_context(party: Party) -> dict[str, Any]:
+def _party_context(
+    party: Party,
+    suppress_tax_identifiers: bool = False,
+) -> dict[str, Any]:
     return {
         "name": party.name,
         "address_lines": _address_lines(party.address),
         "email": party.email,
-        "tax_id": party.tax_id,
-        "vat_id": party.vat_id,
+        "tax_id": None if suppress_tax_identifiers else party.tax_id,
+        "vat_id": None if suppress_tax_identifiers else party.vat_id,
         "iban": party.iban,
     }
 
@@ -99,3 +105,9 @@ def _address_lines(address: Address) -> list[str]:
 
 def _item_type_label_de(item_type: str) -> str:
     return "Ware" if item_type == "goods" else "Dienstleistung"
+
+
+def _is_small_business_invoice(invoice: Invoice) -> bool:
+    notes = (invoice.notes or "").lower()
+    has_small_business_note = "§ 19" in notes or "19 ustg" in notes
+    return has_small_business_note and all(item.vat_rate == 0 for item in invoice.items)
