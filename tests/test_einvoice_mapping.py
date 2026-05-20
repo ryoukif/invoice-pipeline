@@ -24,6 +24,7 @@ def sample_invoice_data() -> dict[str, object]:
             },
             "vat_id": "DE123456789",
             "iban": "DE02120300000000202051",
+            "bic": "BYLADEM1001",
         },
         "customer": {
             "name": "Muster GmbH",
@@ -60,6 +61,7 @@ def test_invoice_maps_to_neutral_einvoice_context() -> None:
     assert isinstance(context, EinvoiceContext)
     assert context.invoice_number == "2026-0001"
     assert context.seller.vat_id == "DE123456789"
+    assert context.seller.bic == "BYLADEM1001"
     assert context.customer.email == "rechnung@muster.example"
     assert context.lines[0].net_total == Decimal("150.00")
     assert context.tax_breakdown[0].vat_rate == Decimal("0.19")

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from app.domain.models import Address, Invoice, Party
+from app.domain.rules import is_seller_tax_number_required
 from app.rendering.jinja_env import create_latex_environment
 
 DEFAULT_TEMPLATE_NAME = "invoice.tex.j2"
@@ -29,6 +30,7 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
                 {
                     "description": item.description,
                     "item_type": _item_type_label_de(item.item_type),
+                    "position": index,
                     "quantity": item.quantity,
                     "unit": item.unit,
                     "unit_price": item.unit_price,
@@ -36,7 +38,7 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
                     "net_total": item.net_total,
                     "gross_total": item.gross_total,
                 }
-                for item in invoice.items
+                for index, item in enumerate(invoice.items, start=1)
             ],
             "totals": {
                 "net": invoice.totals.net,
@@ -55,6 +57,7 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
             "payment_terms": invoice.payment_terms,
             "notes": invoice.notes,
             "buyer_reference": invoice.buyer_reference,
+            "seller_tax_id_required": is_seller_tax_number_required(invoice),
         }
     }
 
@@ -88,10 +91,13 @@ def _party_context(
     return {
         "name": party.name,
         "address_lines": _address_lines(party.address),
+        "phone": party.phone,
         "email": party.email,
         "tax_id": party.tax_id,
         "vat_id": None if suppress_vat_id else party.vat_id,
         "iban": party.iban,
+        "bic": party.bic,
+        "logo_path": _existing_logo_path(party.logo_path),
     }
 
 
@@ -111,3 +117,10 @@ def _is_small_business_invoice(invoice: Invoice) -> bool:
     notes = (invoice.notes or "").lower()
     has_small_business_note = "§ 19" in notes or "19 ustg" in notes
     return has_small_business_note and all(item.vat_rate == 0 for item in invoice.items)
+
+
+def _existing_logo_path(logo_path: str | None) -> str | None:
+    if not logo_path:
+        return None
+    path = Path(logo_path)
+    return str(path) if path.is_file() else None

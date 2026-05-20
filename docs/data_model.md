@@ -20,6 +20,10 @@ SQLite also stores UI-editable business presets:
 - party presets for sellers and customers,
 - line-item templates for recurring goods or services.
 
+`Party` contains name and address data plus optional contact and business
+metadata: phone, email, tax number, VAT ID, IBAN, BIC, and a local seller logo
+path used by the PDF renderer.
+
 ## Invoice Fields
 
 `Invoice` currently contains:
@@ -124,12 +128,13 @@ The current model already includes many fields needed by later e-invoice work:
 
 - seller and customer address data,
 - seller/customer tax or VAT identifiers,
+- seller phone and bank data,
 - invoice number,
 - issue date,
 - service date,
 - payment due date,
 - currency,
-- IBAN,
+- IBAN and BIC,
 - item quantity/unit/price/VAT rate,
 - totals,
 - notes,

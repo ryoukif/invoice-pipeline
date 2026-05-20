@@ -42,10 +42,13 @@ class Address(DomainModel):
 class Party(DomainModel):
     name: str = Field(min_length=1)
     address: Address
+    phone: str | None = None
     email: str | None = None
     tax_id: str | None = None
     vat_id: str | None = None
     iban: str | None = None
+    bic: str | None = None
+    logo_path: str | None = None
 
 
 def _reject_float(value: Any, field_name: str) -> Any:

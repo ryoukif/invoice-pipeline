@@ -34,6 +34,7 @@ def create_latex_environment(template_dir: Path = TEMPLATE_DIR) -> Environment:
             "date_de": format_date_de,
             "decimal_de": format_decimal_de,
             "latex": escape_latex,
+            "latex_path": format_latex_path,
             "money": format_money_de,
         }
     )
@@ -59,6 +60,11 @@ def format_money_de(value: Decimal | int | str, currency: str = "EUR") -> str:
     integer, fraction = f"{decimal_value:.2f}".split(".")
     grouped = _group_thousands(integer)
     return f"{grouped},{fraction} {currency}"
+
+
+def format_latex_path(value: str | Path) -> str:
+    path = Path(value).as_posix().replace("}", "")
+    return rf"\detokenize{{{path}}}"
 
 
 def _group_thousands(integer: str) -> str:

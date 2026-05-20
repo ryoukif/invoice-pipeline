@@ -28,6 +28,7 @@ class EinvoiceParty(BaseModel):
     tax_id: str | None = None
     vat_id: str | None = None
     iban: str | None = None
+    bic: str | None = None
 
 
 class EinvoiceLine(BaseModel):

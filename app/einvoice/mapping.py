@@ -70,6 +70,7 @@ def _map_party(party: Party) -> EinvoiceParty:
         tax_id=party.tax_id,
         vat_id=party.vat_id,
         iban=party.iban,
+        bic=party.bic,
     )
 
 

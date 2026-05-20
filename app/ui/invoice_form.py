@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDateEdit,
+    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -96,10 +97,13 @@ class InvoiceForm(QWidget):
                 "city": self.seller_city.text().strip(),
                 "country": self.seller_country.text().strip() or "DE",
             },
+            "phone": self.seller_phone.text().strip() or None,
             "email": self.seller_email.text().strip() or None,
             "tax_id": self.seller_tax_id.text().strip() or None,
             "vat_id": self.seller_vat_id.text().strip() or None,
             "iban": self.seller_iban.text().strip() or None,
+            "bic": self.seller_bic.text().strip() or None,
+            "logo_path": self.seller_logo_path.text().strip() or None,
         }
 
     def customer_data(self) -> dict[str, Any]:
@@ -121,10 +125,13 @@ class InvoiceForm(QWidget):
         self.seller_postal_code.setText(invoice.seller.address.postal_code)
         self.seller_city.setText(invoice.seller.address.city)
         self.seller_country.setText(invoice.seller.address.country)
+        self.seller_phone.setText(invoice.seller.phone or "")
         self.seller_email.setText(invoice.seller.email or "")
         self.seller_tax_id.setText(invoice.seller.tax_id or "")
         self.seller_vat_id.setText(invoice.seller.vat_id or "")
         self.seller_iban.setText(invoice.seller.iban or "")
+        self.seller_bic.setText(invoice.seller.bic or "")
+        self.seller_logo_path.setText(invoice.seller.logo_path or "")
 
         self.customer_name.setText(invoice.customer.name)
         self.customer_street.setText(invoice.customer.address.street)
@@ -190,6 +197,7 @@ class InvoiceForm(QWidget):
         self.item_model.set_language(self.language)
         self.load_seller_button.setText(self.tr_ui("preset_load"))
         self.save_seller_button.setText(self.tr_ui("preset_save"))
+        self.seller_logo_browse_button.setText(self.tr_ui("logo_browse"))
         self.load_customer_button.setText(self.tr_ui("preset_load"))
         self.save_customer_button.setText(self.tr_ui("preset_save"))
         self.apply_item_template_button.setText(self.tr_ui("template_apply"))
@@ -226,10 +234,15 @@ class InvoiceForm(QWidget):
         self.seller_postal_code = QLineEdit("12345")
         self.seller_city = QLineEdit("Musterstadt")
         self.seller_country = QLineEdit("DE")
+        self.seller_phone = QLineEdit("")
         self.seller_email = QLineEdit("rechnung@example.com")
         self.seller_tax_id = QLineEdit("")
         self.seller_vat_id = QLineEdit("")
         self.seller_iban = QLineEdit("")
+        self.seller_bic = QLineEdit("")
+        self.seller_logo_path = QLineEdit("")
+        self.seller_logo_browse_button = QPushButton()
+        self.seller_logo_browse_button.clicked.connect(self._select_seller_logo)
         self.seller_preset_combo = QComboBox()
         self.load_seller_button = QPushButton()
         self.save_seller_button = QPushButton()
@@ -341,10 +354,16 @@ class InvoiceForm(QWidget):
         self._add_form_row(layout, "field_postal_code", self.seller_postal_code)
         self._add_form_row(layout, "field_city", self.seller_city)
         self._add_form_row(layout, "field_country", self.seller_country)
+        self._add_form_row(layout, "field_phone", self.seller_phone)
         self._add_form_row(layout, "field_email", self.seller_email)
         self._add_form_row(layout, "field_tax_id", self.seller_tax_id, "tooltip_tax_id")
         self._add_form_row(layout, "field_vat_id", self.seller_vat_id, "tooltip_vat_id")
         self._add_form_row(layout, "field_iban", self.seller_iban)
+        self._add_form_row(layout, "field_bic", self.seller_bic)
+        logo_row = QHBoxLayout()
+        logo_row.addWidget(self.seller_logo_path, stretch=1)
+        logo_row.addWidget(self.seller_logo_browse_button)
+        self._add_form_row(layout, "field_logo", logo_row)
         return layout
 
     def _customer_layout(self) -> QFormLayout:
@@ -469,6 +488,16 @@ class InvoiceForm(QWidget):
         if isinstance(data, dict):
             self._apply_seller_data(data)
 
+    def _select_seller_logo(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            self.tr_ui("field_logo"),
+            self.seller_logo_path.text().strip(),
+            "Images (*.png *.jpg *.jpeg *.pdf);;All Files (*)",
+        )
+        if path:
+            self.seller_logo_path.setText(path)
+
     def _save_current_customer(self) -> None:
         if hasattr(self.preset_store, "save_customer_preset"):
             self.preset_store.save_customer_preset(self.customer_data())
@@ -517,10 +546,13 @@ class InvoiceForm(QWidget):
             self.seller_postal_code.setText(str(address.get("postal_code", "")))
             self.seller_city.setText(str(address.get("city", "")))
             self.seller_country.setText(str(address.get("country", "DE")))
+        self.seller_phone.setText(str(data.get("phone") or ""))
         self.seller_email.setText(str(data.get("email") or ""))
         self.seller_tax_id.setText(str(data.get("tax_id") or ""))
         self.seller_vat_id.setText(str(data.get("vat_id") or ""))
         self.seller_iban.setText(str(data.get("iban") or ""))
+        self.seller_bic.setText(str(data.get("bic") or ""))
+        self.seller_logo_path.setText(str(data.get("logo_path") or ""))
 
     def _apply_customer_data(self, data: dict[str, Any]) -> None:
         address = data.get("address", {})

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable
 
 from app.config import DATA_DIR
 from app.domain.models import Invoice, InvoiceSnapshot, InvoiceStatus
 from app.domain.presets import DEFAULT_ITEM_TEMPLATES, ItemTemplate
+from app.domain.rules import is_seller_tax_number_required
 from app.services.archive_service import ArchiveService
 from app.services.render_service import RenderService
 from app.storage.repositories import (
@@ -19,7 +19,6 @@ from app.storage.repositories import (
 )
 
 NumberAllocator = Callable[[Path, int], str]
-SMALL_INVOICE_LIMIT = Decimal("250.00")
 
 
 class InvoiceServiceError(RuntimeError):
@@ -229,7 +228,7 @@ def _replace_invoice_state(
 
 
 def _validate_seller_tax_number(invoice: Invoice) -> None:
-    if invoice.currency != "EUR" or invoice.totals.gross <= SMALL_INVOICE_LIMIT:
+    if not is_seller_tax_number_required(invoice):
         return
     if invoice.seller.tax_id:
         return

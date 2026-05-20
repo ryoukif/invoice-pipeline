@@ -13,45 +13,56 @@
 \usepackage{tabularx}
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{graphicx}
 \usepackage{siunitx}
 \sisetup{locale=DE, detect-all=true}
 \usepackage{hyperref}
+\pagestyle{empty}
 
 \begin{document}
 
-{\sffamily\Large Rechnung}
+\vspace*{6mm}
+
+\noindent
+\begin{minipage}[t]{0.46\linewidth}
+\textbf{\VAR{ invoice.customer.name | latex }}\\
+\BLOCK{ for line in invoice.customer.address_lines }
+\VAR{ line | latex }\\
+\BLOCK{ endfor }
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.50\linewidth}
+\begin{minipage}[t]{0.62\linewidth}
+\textbf{\VAR{ invoice.seller.name | latex }}\\
+\BLOCK{ for line in invoice.seller.address_lines }
+\VAR{ line | latex }\\
+\BLOCK{ endfor }
+\vspace{0.8em}
+\BLOCK{ if invoice.seller.phone }
+Tel.: \VAR{ invoice.seller.phone | latex }\\
+\BLOCK{ endif }
+\BLOCK{ if invoice.seller.email }
+E-Mail: \VAR{ invoice.seller.email | latex }
+\BLOCK{ endif }
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.32\linewidth}
+\raggedleft
+\BLOCK{ if invoice.seller.logo_path }
+\includegraphics[width=\linewidth,height=22mm,keepaspectratio]{\VAR{ invoice.seller.logo_path | latex_path }}
+\BLOCK{ endif }
+\end{minipage}
+\end{minipage}
+
+\vspace{2em}
+
+{\sffamily\LARGE Rechnung}
 
 \vspace{1em}
 
-\begin{tabularx}{\linewidth}{@{}X X@{}}
-\textbf{Von} & \textbf{An} \\
-\VAR{ invoice.seller.name | latex } & \VAR{ invoice.customer.name | latex } \\
-\BLOCK{ for line in invoice.seller.address_lines }
-\VAR{ line | latex } &
-\BLOCK{ if loop.index0 < invoice.customer.address_lines | length }
-\VAR{ invoice.customer.address_lines[loop.index0] | latex }
-\BLOCK{ endif }
-\\
-\BLOCK{ endfor }
-\BLOCK{ if invoice.seller.email or invoice.customer.email }
-\BLOCK{ if invoice.seller.email }\VAR{ invoice.seller.email | latex }\BLOCK{ endif } &
-\BLOCK{ if invoice.customer.email }\VAR{ invoice.customer.email | latex }\BLOCK{ endif } \\
-\BLOCK{ endif }
-\BLOCK{ if invoice.seller.tax_id or invoice.customer.tax_id }
-\BLOCK{ if invoice.seller.tax_id }Steuer-Nr.: \VAR{ invoice.seller.tax_id | latex }\BLOCK{ endif } &
-\BLOCK{ if invoice.customer.tax_id }Steuer-Nr.: \VAR{ invoice.customer.tax_id | latex }\BLOCK{ endif } \\
-\BLOCK{ endif }
-\BLOCK{ if invoice.seller.vat_id or invoice.customer.vat_id }
-\BLOCK{ if invoice.seller.vat_id }USt-IdNr.: \VAR{ invoice.seller.vat_id | latex }\BLOCK{ endif } &
-\BLOCK{ if invoice.customer.vat_id }USt-IdNr.: \VAR{ invoice.customer.vat_id | latex }\BLOCK{ endif } \\
-\BLOCK{ endif }
-\end{tabularx}
-
-\vspace{1.5em}
-
 \begin{tabular}{@{}ll@{}}
-Rechnungsnummer: & \VAR{ invoice.number | latex } \\
-Rechnungsdatum: & \VAR{ invoice.issue_date | date_de } \\
+Rechnungsnr.: & \VAR{ invoice.number | latex } \\
+Datum: & \VAR{ invoice.issue_date | date_de } \\
 \BLOCK{ if invoice.service_date }
 Leistungsdatum: & \VAR{ invoice.service_date | date_de } \\
 \BLOCK{ endif }
@@ -62,12 +73,12 @@ Kundenreferenz: & \VAR{ invoice.buyer_reference | latex } \\
 
 \vspace{2em}
 
-\begin{tabularx}{\linewidth}{@{}l X r r r r@{}}
+\begin{tabularx}{\linewidth}{@{}r X r r r r@{}}
 \toprule
-Art & Beschreibung & Menge & Einzelpreis & MwSt. & Brutto \\
+Pos. & Beschreibung & Menge & Einzelpreis & MwSt. & Betrag \\
 \midrule
 \BLOCK{ for item in invoice.line_items }
-\VAR{ item.item_type | latex } &
+\VAR{ item.position } &
 \VAR{ item.description | latex } &
 \VAR{ item.quantity | decimal_de }~\VAR{ item.unit | latex } &
 \VAR{ item.unit_price | money(invoice.currency) } &
@@ -81,31 +92,17 @@ Art & Beschreibung & Menge & Einzelpreis & MwSt. & Brutto \\
 
 \begin{flushright}
 \begin{tabular}{@{}lr@{}}
+\BLOCK{ if invoice.totals.vat > 0 }
 Netto: & \VAR{ invoice.totals.net | money(invoice.currency) } \\
 MwSt.: & \VAR{ invoice.totals.vat | money(invoice.currency) } \\
-\textbf{Brutto:} & \textbf{\VAR{ invoice.totals.gross | money(invoice.currency) }} \\
-\end{tabular}
-\end{flushright}
-
-\BLOCK{ if invoice.vat_breakdown }
-\begin{flushright}
-\begin{tabular}{@{}rrrr@{}}
-\toprule
-MwSt. & Netto & Steuer & Brutto \\
-\midrule
-\BLOCK{ for vat in invoice.vat_breakdown }
-\VAR{ vat.vat_rate_percent | decimal_de }\,\% &
-\VAR{ vat.net | money(invoice.currency) } &
-\VAR{ vat.vat | money(invoice.currency) } &
-\VAR{ vat.gross | money(invoice.currency) } \\
-\BLOCK{ endfor }
-\bottomrule
-\end{tabular}
-\end{flushright}
+\addlinespace[0.4em]
 \BLOCK{ endif }
+\textbf{\Large Rechnungsbetrag:} & \textbf{\Large \VAR{ invoice.totals.gross | money(invoice.currency) }} \\
+\end{tabular}
+\end{flushright}
 
 \BLOCK{ if invoice.payment_terms }
-\vfill
+\vspace{1em}
 \VAR{ invoice.payment_terms | latex }
 \BLOCK{ endif }
 
@@ -114,9 +111,26 @@ MwSt. & Netto & Steuer & Brutto \\
 \VAR{ invoice.notes | latex }
 \BLOCK{ endif }
 
-\BLOCK{ if invoice.seller.iban }
-\vspace{1em}
-IBAN: \VAR{ invoice.seller.iban | latex }
-\BLOCK{ endif }
+\vfill
+\noindent\rule{\linewidth}{0.4pt}
+
+\noindent
+\begin{minipage}[t]{0.30\linewidth}
+\textbf{\VAR{ invoice.seller.name | latex }}
+\BLOCK{ if invoice.seller.phone }\\Tel.: \VAR{ invoice.seller.phone | latex }\BLOCK{ endif }
+\BLOCK{ if invoice.seller.email }\\E-Mail: \VAR{ invoice.seller.email | latex }\BLOCK{ endif }
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.30\linewidth}
+\BLOCK{ for line in invoice.seller.address_lines }
+\VAR{ line | latex }\BLOCK{ if not loop.last }\\\BLOCK{ endif }
+\BLOCK{ endfor }
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.34\linewidth}
+\BLOCK{ if invoice.seller.iban }IBAN: \VAR{ invoice.seller.iban | latex }\BLOCK{ endif }
+\BLOCK{ if invoice.seller.bic }\\BIC: \VAR{ invoice.seller.bic | latex }\BLOCK{ endif }
+\BLOCK{ if invoice.seller_tax_id_required and invoice.seller.tax_id }\\Steuer-Nr.: \VAR{ invoice.seller.tax_id | latex }\BLOCK{ endif }
+\end{minipage}
 
 \end{document}

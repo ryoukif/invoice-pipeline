@@ -124,6 +124,9 @@ def test_invoice_form_collects_invoice_data(qt_app: QApplication) -> None:
     form.customer_street.setText("Kundenweg 5")
     form.customer_postal_code.setText("54321")
     form.customer_city.setText("Kundenstadt")
+    form.seller_phone.setText("+49 30 123456")
+    form.seller_bic.setText("BYLADEM1001")
+    form.seller_logo_path.setText("C:/logos/studio.png")
     form.item_model.setData(form.item_model.index(0, 0), "Dienstleistung")
     form.item_model.setData(form.item_model.index(0, 1), "Beratung")
     form.item_model.setData(form.item_model.index(0, 2), "2.0")
@@ -133,6 +136,9 @@ def test_invoice_form_collects_invoice_data(qt_app: QApplication) -> None:
     data = form.collect_invoice_data()
 
     assert data["seller"]["name"] == "Beispiel Studio"
+    assert data["seller"]["phone"] == "+49 30 123456"
+    assert data["seller"]["bic"] == "BYLADEM1001"
+    assert data["seller"]["logo_path"] == "C:/logos/studio.png"
     assert data["customer"]["name"] == "Muster GmbH"
     assert "tax_id" in data["seller"]
     assert data["items"][0]["item_type"] == "service"
@@ -201,6 +207,8 @@ def test_invoice_form_switches_to_english(qt_app: QApplication) -> None:
     assert form.item_model.headerData(1, Qt.Orientation.Horizontal) == "Description"
     assert form.tax_preset_combo.itemText(1) == "Reduced 7%"
     assert form.payment_snippet_combo.itemText(0) == "Payment due in 14 days"
+    visible_labels = [label.text() for label, *_ in form._field_labels]
+    assert "Phone" in visible_labels
 
 
 def test_tax_identifier_details_are_tooltips(qt_app: QApplication) -> None:
@@ -259,6 +267,19 @@ def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> Non
     settings = make_ui_settings()
     store = FakePresetStore()
     form = InvoiceForm(ui_settings=settings, preset_store=store)
+    form.seller_phone.setText("+49 30 123456")
+    form.seller_bic.setText("BYLADEM1001")
+    form.seller_logo_path.setText("C:/logos/studio.png")
+    form.save_seller_button.click()
+    form.seller_phone.clear()
+    form.seller_bic.clear()
+    form.seller_logo_path.clear()
+    form.load_seller_button.click()
+
+    assert form.seller_phone.text() == "+49 30 123456"
+    assert form.seller_bic.text() == "BYLADEM1001"
+    assert form.seller_logo_path.text() == "C:/logos/studio.png"
+
     form.customer_name.setText("Neue Kundin")
     form.customer_street.setText("Neue Straße 1")
     form.customer_postal_code.setText("10115")
@@ -271,6 +292,18 @@ def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> Non
 
     assert form.customer_name.text() == "Neue Kundin"
     assert form.customer_street.text() == "Neue Straße 1"
+
+
+def test_invoice_form_selects_seller_logo(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+
+    with patch(
+        "app.ui.invoice_form.QFileDialog.getOpenFileName",
+        return_value=("C:/logos/studio.png", "Images (*.png *.jpg *.jpeg *.pdf)"),
+    ):
+        form.seller_logo_browse_button.click()
+
+    assert form.seller_logo_path.text() == "C:/logos/studio.png"
 
 
 def test_invoice_form_applies_and_saves_item_templates(qt_app: QApplication) -> None:

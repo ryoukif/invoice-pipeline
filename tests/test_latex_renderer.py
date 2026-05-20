@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from app.domain.models import Invoice
-from app.rendering.jinja_env import format_decimal_de, format_money_de
+from app.rendering.jinja_env import format_decimal_de, format_latex_path, format_money_de
 from app.rendering.latex_renderer import build_invoice_context, render_invoice_tex, write_invoice_tex
 
 TEST_TEX_DIR = Path("data") / "test-tex"
@@ -26,10 +26,12 @@ def sample_invoice() -> Invoice:
                     "city": "Musterstadt",
                     "country": "DE",
                 },
+                "phone": "+49 30 123456",
                 "email": "rechnung@example.com",
                 "tax_id": "12/345/67890",
                 "vat_id": "DE123456789",
                 "iban": "DE02120300000000202051",
+                "bic": "BYLADEM1001",
             },
             "customer": {
                 "name": "Muster GmbH & Co. KG_#{}",
@@ -70,6 +72,7 @@ def test_german_number_formatting() -> None:
     assert format_decimal_de(Decimal("2.0")) == "2"
     assert format_decimal_de(Decimal("19.50")) == "19,5"
     assert format_money_de(Decimal("1234.5")) == "1.234,50 EUR"
+    assert format_latex_path(Path("C:/logos/studio logo.png")) == r"\detokenize{C:/logos/studio logo.png}"
 
 
 def test_build_invoice_context_contains_plain_template_data() -> None:
@@ -78,6 +81,10 @@ def test_build_invoice_context_contains_plain_template_data() -> None:
     invoice = context["invoice"]
     assert invoice["number"] == "2026-0001"
     assert invoice["seller"]["address_lines"] == ["Musterstrasse 1", "12345 Musterstadt", "DE"]
+    assert invoice["seller"]["phone"] == "+49 30 123456"
+    assert invoice["seller"]["bic"] == "BYLADEM1001"
+    assert invoice["seller_tax_id_required"] is True
+    assert invoice["line_items"][0]["position"] == 1
     assert invoice["line_items"][0]["item_type"] == "Dienstleistung"
     assert invoice["line_items"][0]["net_total"] == Decimal("150.00")
     assert invoice["line_items"][0]["gross_total"] == Decimal("178.50")
@@ -88,16 +95,20 @@ def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
     rendered = render_invoice_tex(sample_invoice())
 
     assert r"\documentclass" in rendered
-    assert "Rechnungsnummer:" in rendered
+    assert "Rechnungsnr.:" in rendered
     assert "2026-0001" in rendered
     assert r"Muster GmbH \& Co. KG\_\#\{\}" in rendered
     assert r"Beratung \& Konzeption 50\%\_\#\{\}" in rendered
-    assert "Dienstleistung" in rendered
+    assert "Pos. & Beschreibung" in rendered
+    assert "1 &" in rendered
+    assert "Art & Beschreibung" not in rendered
     assert "321,30 EUR" in rendered
     assert "20.05.2026" in rendered
     assert "Steuer-Nr.: 12/345/67890" in rendered
-    assert "USt-IdNr.: DE123456789" in rendered
-    assert "& USt-IdNr.:" not in rendered
+    assert "USt-IdNr.: DE123456789" not in rendered
+    assert "BIC: BYLADEM1001" in rendered
+    assert "Rechnungsbetrag:" in rendered
+    assert "MwSt. & Netto & Steuer & Brutto" not in rendered
     assert r"\VAR{" not in rendered
     assert r"\BLOCK{" not in rendered
 
@@ -117,6 +128,38 @@ def test_small_business_invoice_suppresses_seller_vat_identifier() -> None:
     assert "USt-IdNr.: DE123456789" not in rendered
     assert "Steuer-Nr.: 12/345/67890" in rendered
     assert "keine Umsatzsteuer" in rendered
+
+
+def test_seller_tax_number_is_hidden_when_not_required() -> None:
+    data = sample_invoice().model_dump(mode="json")
+    data["items"] = [
+        {
+            "description": "Kleinbetragsleistung",
+            "quantity": "1.0",
+            "unit": "pauschal",
+            "unit_price": "100.00",
+            "vat_rate": "0.00",
+        }
+    ]
+    invoice = Invoice.model_validate(data)
+
+    rendered = render_invoice_tex(invoice)
+
+    assert "Steuer-Nr.: 12/345/67890" not in rendered
+
+
+def test_existing_seller_logo_path_renders_includegraphics() -> None:
+    TEST_TEX_DIR.mkdir(parents=True, exist_ok=True)
+    logo_path = TEST_TEX_DIR / f"{uuid4()}.png"
+    logo_path.write_bytes(b"not a real png but enough for template rendering")
+    data = sample_invoice().model_dump(mode="json")
+    data["seller"]["logo_path"] = str(logo_path)  # type: ignore[index]
+    invoice = Invoice.model_validate(data)
+
+    rendered = render_invoice_tex(invoice)
+
+    assert r"\includegraphics" in rendered
+    assert format_latex_path(logo_path) in rendered
 
 
 def test_empty_customer_optional_fields_do_not_render_empty_labels() -> None:

@@ -20,6 +20,8 @@ This document is the active snapshot of the repository.
 - Immutable archive layout for finalized invoices under `output/<year>/...`.
 - Minimal PyQt6 UI for entering and finalizing invoices through the same service
   layer used by the CLI.
+- Seller profiles support optional phone, IBAN, BIC, tax identifiers, and a
+  local logo file path for PDF rendering.
 - Minimal PyQt6 options menu with DE/EN UI localization, an About dialog, and a
   persisted finalize-confirmation preference.
 - Built-in tax settings on the invoice page and local payment/note snippets on
@@ -30,6 +32,9 @@ This document is the active snapshot of the repository.
   required for EUR invoices above the EUR 250 small-invoice threshold.
 - Line-item entry supports service and goods positions, shows net and gross
   line totals, and uses a currency dropdown for the invoice currency.
+- The PDF template uses an empty page header, a two-column recipient/seller
+  opening block with optional seller logo, numbered line items, a highlighted
+  invoice total, and a multi-column seller footer with bank and tax details.
 - The UI can persist seller/customer presets and editable line-item templates
   in SQLite, browse saved invoices with visible invoice numbers instead of
   relying on manual invoice IDs only, and switch, create, or back up database

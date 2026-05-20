@@ -154,9 +154,12 @@ def sample_invoice_data() -> dict[str, Any]:
                 "city": "Musterstadt",
                 "country": "DE",
             },
+            "phone": "+49 30 123456",
             "email": "rechnung@example.com",
             "tax_id": "12/345/67890",
             "vat_id": "DE123456789",
+            "iban": "DE89370400440532013000",
+            "bic": "COBADEFFXXX",
         },
         "customer": {
             "name": "Muster GmbH & Co. KG",

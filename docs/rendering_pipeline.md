@@ -51,9 +51,16 @@ The renderer formats:
 - decimals and money values for German invoice output,
 - VAT rates as percentages,
 - address blocks from domain addresses.
+- local logo file paths for `graphicx` when a seller logo exists on disk.
 
 Free text such as names, addresses, item descriptions, notes, and payment terms
 is escaped. Template-owned LaTeX structure is not escaped.
+
+The active invoice template keeps the page header empty, places customer data
+left and seller data plus optional logo right, numbers line items with a
+running position column, highlights the final invoice amount, and prints a
+seller footer with address, contact, IBAN/BIC, and the seller tax number only
+when the EUR invoice amount is above the small-invoice threshold.
 
 ## Compiler Behavior
 
