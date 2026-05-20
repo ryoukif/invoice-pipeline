@@ -59,6 +59,7 @@ class InvoiceItemTableModel(QAbstractTableModel):
         super().__init__()
         self._rows = rows or []
         self.language = language
+        self.default_vat_rate = "0.19"
 
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self._rows)
@@ -129,7 +130,7 @@ class InvoiceItemTableModel(QAbstractTableModel):
     def add_empty_row(self) -> None:
         position = len(self._rows)
         self.beginInsertRows(QModelIndex(), position, position)
-        self._rows.append(InvoiceItemRow())
+        self._rows.append(InvoiceItemRow(vat_rate=self.default_vat_rate))
         self.endInsertRows()
 
     def remove_row(self, row_index: int) -> None:
@@ -148,6 +149,20 @@ class InvoiceItemTableModel(QAbstractTableModel):
         self.language = language
         if self.columnCount() > 0:
             self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, self.columnCount() - 1)
+
+    def set_vat_rate_for_all_rows(self, vat_rate: str) -> None:
+        self.default_vat_rate = vat_rate
+        if not self._rows:
+            return
+        for row in self._rows:
+            row.vat_rate = vat_rate
+        top_left = self.index(0, 4)
+        bottom_right = self.index(len(self._rows) - 1, 5)
+        self.dataChanged.emit(
+            top_left,
+            bottom_right,
+            [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole],
+        )
 
     def items_as_dicts(self) -> list[dict[str, str]]:
         return [row.to_dict() for row in self._rows if row.description.strip()]

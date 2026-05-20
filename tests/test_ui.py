@@ -17,6 +17,7 @@ from app.services.invoice_service import InvoiceServiceError
 from app.ui.invoice_form import InvoiceForm
 from app.ui.item_table_model import InvoiceItemTableModel
 from app.ui.main_window import MainWindow
+from app.ui.presets import invoice_preset_by_key, text_snippet_by_key
 from app.ui.settings import UiSettings
 
 TEST_SETTINGS_DIR = Path("data") / "test-ui-settings"
@@ -55,8 +56,15 @@ def test_item_table_model_adds_edits_and_removes_rows(qt_app: QApplication) -> N
     assert model.data(model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "150.00"
     assert model.items_as_dicts()[0]["description"] == "Beratung"
 
+    model.set_vat_rate_for_all_rows("0.07")
+    assert model.data(model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "0.07"
+
     model.remove_row(0)
     assert model.rowCount() == 0
+
+    model.set_vat_rate_for_all_rows("0.00")
+    model.add_empty_row()
+    assert model.data(model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "0.00"
 
 
 def test_invoice_form_collects_invoice_data(qt_app: QApplication) -> None:
@@ -119,6 +127,27 @@ def test_invoice_form_switches_to_english(qt_app: QApplication) -> None:
     assert form.item_model.headerData(0, Qt.Orientation.Horizontal) == "Description"
 
 
+def test_invoice_form_applies_invoice_preset(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+    form.item_model.setData(form.item_model.index(0, 0), "Beratung")
+
+    form.apply_invoice_preset(invoice_preset_by_key("small_business"))
+
+    assert form.item_model.data(form.item_model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "0.00"
+    assert "14 Tagen" in form.payment_terms_edit.toPlainText()
+    assert "§ 19 UStG" in form.notes_edit.toPlainText()
+
+
+def test_invoice_form_applies_text_snippets(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+
+    form.apply_text_snippet(text_snippet_by_key("payment_due_30"))
+    form.apply_text_snippet(text_snippet_by_key("note_questions"))
+
+    assert "30 Tagen" in form.payment_terms_edit.toPlainText()
+    assert "Rückfragen" in form.notes_edit.toPlainText()
+
+
 def test_main_window_save_preview_and_finalize_call_service(qt_app: QApplication) -> None:
     service = FakeInvoiceService()
     settings = make_ui_settings()
@@ -153,8 +182,21 @@ def test_main_window_switches_language_and_persists_setting(qt_app: QApplication
     assert settings.language() == "en"
     assert window.options_menu.title() == "Options"
     assert window.language_menu.title() == "Language"
+    assert window.presets_menu.title() == "Presets"
+    assert window.invoice_presets_menu.title() == "Invoice Presets"
     assert window.save_draft_button.text() == "Save Draft"
     assert window.form.page_titles()[0] == "Seller"
+
+
+def test_main_window_preset_actions_apply_values(qt_app: QApplication) -> None:
+    window = MainWindow(service=FakeInvoiceService(), ui_settings=make_ui_settings())
+    window.form.item_model.setData(window.form.item_model.index(0, 0), "Beratung")
+
+    window.invoice_preset_actions["reduced_de_7"].trigger()
+    window.text_snippet_actions["payment_due_now"].trigger()
+
+    assert window.form.item_model.data(window.form.item_model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "0.07"
+    assert window.form.payment_terms_edit.toPlainText() == "Zahlbar sofort ohne Abzug."
 
 
 def test_main_window_about_text_contains_metadata(qt_app: QApplication) -> None:

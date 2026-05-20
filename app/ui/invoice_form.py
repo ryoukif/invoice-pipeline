@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import (
 from app.domain.models import Invoice
 from app.ui.i18n import DEFAULT_LANGUAGE, normalize_language, translate
 from app.ui.item_table_model import InvoiceItemTableModel
+from app.ui.presets import InvoicePreset, TextSnippet
 
 
 class InvoiceForm(QWidget):
@@ -126,6 +127,17 @@ class InvoiceForm(QWidget):
 
     def clear_errors(self) -> None:
         self.errors.clear()
+
+    def apply_invoice_preset(self, preset: InvoicePreset) -> None:
+        self.item_model.set_vat_rate_for_all_rows(preset.vat_rate)
+        self.payment_terms_edit.setPlainText(preset.payment_terms)
+        self.notes_edit.setPlainText(preset.notes)
+
+    def apply_text_snippet(self, snippet: TextSnippet) -> None:
+        if snippet.target == "payment_terms":
+            self.payment_terms_edit.setPlainText(snippet.text)
+        else:
+            self.notes_edit.setPlainText(snippet.text)
 
     def page_titles(self) -> list[str]:
         return [

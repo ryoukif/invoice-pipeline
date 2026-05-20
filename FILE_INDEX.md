@@ -11,4 +11,5 @@
 - `docs/rendering_pipeline.md`
 - `app/ui/about.py`
 - `app/ui/i18n.py`
+- `app/ui/presets.py`
 - `app/ui/settings.py`
