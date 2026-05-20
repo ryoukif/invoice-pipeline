@@ -46,6 +46,7 @@ from app.ui.settings import UiSettings
 
 
 class InvoiceForm(QWidget):
+    DEFAULT_TAX_PRESET_KEY = "small_business"
     PAGE_KEYS = [
         "page_seller",
         "page_customer",
@@ -67,6 +68,7 @@ class InvoiceForm(QWidget):
         self.item_model = InvoiceItemTableModel(language=language)
         self._build_ui()
         self.add_item()
+        self._select_tax_preset(self.DEFAULT_TAX_PRESET_KEY)
 
     def collect_invoice_data(self) -> dict[str, Any]:
         service_date = None
@@ -436,6 +438,11 @@ class InvoiceForm(QWidget):
                 if preset.key == key:
                     self.apply_tax_preset(preset)
                     return
+
+    def _select_tax_preset(self, key: str) -> None:
+        index = self.tax_preset_combo.findData(key)
+        if index >= 0:
+            self.tax_preset_combo.setCurrentIndex(index)
 
     def _apply_selected_payment_snippet(self) -> None:
         key = self.payment_snippet_combo.currentData()

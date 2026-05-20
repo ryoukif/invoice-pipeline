@@ -175,6 +175,14 @@ def test_invoice_form_uses_sidebar_pages(qt_app: QApplication) -> None:
     assert form.pages.currentIndex() == 3
 
 
+def test_invoice_form_defaults_to_small_business_tax_preset(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+
+    assert form.tax_preset_combo.currentData() == "small_business"
+    assert form.item_model.data(form.item_model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "0.00"
+    assert "Kleinunternehmerleistung steuerfrei" in form.notes_edit.toPlainText()
+
+
 def test_invoice_form_switches_to_english(qt_app: QApplication) -> None:
     form = InvoiceForm()
 
