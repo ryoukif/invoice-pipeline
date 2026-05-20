@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from PyQt6.QtCore import QDate
+from PyQt6.QtCore import QAbstractItemModel, QDate, QModelIndex, Qt
 from PyQt6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDateEdit,
     QFormLayout,
     QGroupBox,
@@ -18,9 +19,10 @@ from PyQt6.QtWidgets import (
     QLayout,
     QPushButton,
     QPlainTextEdit,
-    QComboBox,
     QSizePolicy,
     QStackedWidget,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -91,7 +93,7 @@ class InvoiceForm(QWidget):
             "payment_terms": self.payment_terms_edit.toPlainText().strip() or None,
             "notes": self.notes_edit.toPlainText().strip() or None,
             "buyer_reference": self.buyer_reference.text().strip() or None,
-            "currency": "EUR",
+            "currency": self.currency_combo.currentText(),
         }
 
     def set_invoice(self, invoice: Invoice) -> None:
@@ -117,6 +119,9 @@ class InvoiceForm(QWidget):
         if invoice.service_date is not None:
             self.service_date_edit.setDate(_qdate(invoice.service_date))
         self.buyer_reference.setText(invoice.buyer_reference or "")
+        if self.currency_combo.findText(invoice.currency) == -1:
+            self.currency_combo.addItem(invoice.currency)
+        self.currency_combo.setCurrentText(invoice.currency)
         self.payment_terms_edit.setPlainText(invoice.payment_terms or "")
         self.notes_edit.setPlainText(invoice.notes or "")
         self.item_model.set_items(invoice.items)
@@ -207,6 +212,8 @@ class InvoiceForm(QWidget):
         self.service_date_edit.setEnabled(False)
         self.service_date_enabled.toggled.connect(self.service_date_edit.setEnabled)
         self.buyer_reference = QLineEdit()
+        self.currency_combo = QComboBox()
+        self.currency_combo.addItems(["EUR", "USD", "GBP", "CHF"])
         self.tax_preset_combo = QComboBox()
         self._populate_combo(self.tax_preset_combo, [preset.key for preset in TAX_PRESETS])
         self.tax_preset_combo.currentIndexChanged.connect(self._tax_preset_selected)
@@ -236,6 +243,8 @@ class InvoiceForm(QWidget):
 
         self.items_view = QTableView()
         self.items_view.setModel(self.item_model)
+        self.item_type_delegate = _ItemTypeDelegate(self)
+        self.items_view.setItemDelegateForColumn(0, self.item_type_delegate)
         self.items_view.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
         self.items_view.horizontalHeader().setStretchLastSection(True)
         self.add_item_button = QPushButton("Position hinzufuegen")
@@ -298,6 +307,7 @@ class InvoiceForm(QWidget):
         service_date_row.addWidget(self.service_date_edit)
         self._add_form_row(layout, "field_service", service_date_row)
         self._add_form_row(layout, "field_buyer_reference", self.buyer_reference)
+        self._add_form_row(layout, "field_currency", self.currency_combo)
         self._add_form_row(layout, "field_tax", self.tax_preset_combo)
         return layout
 
@@ -416,3 +426,37 @@ def _widget_layout(widget: QWidget) -> QVBoxLayout:
 
 def _qdate(value: date) -> QDate:
     return QDate(value.year, value.month, value.day)
+
+
+class _ItemTypeDelegate(QStyledItemDelegate):
+    def __init__(self, form: InvoiceForm) -> None:
+        super().__init__(form)
+        self.form = form
+
+    def createEditor(
+        self,
+        parent: QWidget,
+        option: QStyleOptionViewItem,
+        index: QModelIndex,
+    ) -> QComboBox:
+        combo = QComboBox(parent)
+        combo.addItem(self.form.tr_ui("item_type_service"), "service")
+        combo.addItem(self.form.tr_ui("item_type_goods"), "goods")
+        return combo
+
+    def setEditorData(self, editor: QWidget, index: QModelIndex) -> None:
+        if not isinstance(editor, QComboBox):
+            return
+        current = index.data(Qt.ItemDataRole.UserRole)
+        position = editor.findData(current)
+        editor.setCurrentIndex(max(position, 0))
+
+    def setModelData(
+        self,
+        editor: QWidget,
+        model: QAbstractItemModel,
+        index: QModelIndex,
+    ) -> None:
+        if not isinstance(editor, QComboBox):
+            return
+        model.setData(index, editor.currentData())

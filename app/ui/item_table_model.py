@@ -14,6 +14,7 @@ from app.ui.i18n import DEFAULT_LANGUAGE, translate
 
 @dataclass
 class InvoiceItemRow:
+    item_type: str = "service"
     description: str = ""
     quantity: str = "1.0"
     unit: str = "h"
@@ -23,6 +24,7 @@ class InvoiceItemRow:
     @classmethod
     def from_item(cls, item: InvoiceItem) -> InvoiceItemRow:
         return cls(
+            item_type=item.item_type,
             description=item.description,
             quantity=str(item.quantity),
             unit=item.unit,
@@ -32,6 +34,7 @@ class InvoiceItemRow:
 
     def to_dict(self) -> dict[str, str]:
         return {
+            "item_type": self.item_type,
             "description": self.description,
             "quantity": self.quantity,
             "unit": self.unit,
@@ -42,14 +45,16 @@ class InvoiceItemRow:
 
 class InvoiceItemTableModel(QAbstractTableModel):
     HEADER_KEYS = [
+        "item_kind",
         "item_description",
         "item_quantity",
         "item_unit",
         "item_unit_price",
         "item_vat",
         "item_net",
+        "item_gross",
     ]
-    EDITABLE_COLUMNS = {0, 1, 2, 3, 4}
+    EDITABLE_COLUMNS = {0, 1, 2, 3, 4, 5}
 
     def __init__(
         self,
@@ -74,7 +79,9 @@ class InvoiceItemTableModel(QAbstractTableModel):
         column = index.column()
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
             return self._value_for(row, column)
-        if role == Qt.ItemDataRole.TextAlignmentRole and column in {1, 3, 4, 5}:
+        if role == Qt.ItemDataRole.UserRole and column == 0:
+            return row.item_type
+        if role == Qt.ItemDataRole.TextAlignmentRole and column in {2, 4, 5, 6, 7}:
             return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         return None
 
@@ -113,18 +120,21 @@ class InvoiceItemTableModel(QAbstractTableModel):
         text = str(value)
         match index.column():
             case 0:
-                row.description = text
+                row.item_type = _normalize_item_type(text)
             case 1:
-                row.quantity = text
+                row.description = text
             case 2:
-                row.unit = text
+                row.quantity = text
             case 3:
-                row.unit_price = text
+                row.unit = text
             case 4:
+                row.unit_price = text
+            case 5:
                 row.vat_rate = text
         self.dataChanged.emit(index, index, [role])
-        total_index = self.index(index.row(), 5)
-        self.dataChanged.emit(total_index, total_index, [Qt.ItemDataRole.DisplayRole])
+        net_index = self.index(index.row(), 6)
+        gross_index = self.index(index.row(), 7)
+        self.dataChanged.emit(net_index, gross_index, [Qt.ItemDataRole.DisplayRole])
         return True
 
     def add_empty_row(self) -> None:
@@ -149,6 +159,12 @@ class InvoiceItemTableModel(QAbstractTableModel):
         self.language = language
         if self.columnCount() > 0:
             self.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, self.columnCount() - 1)
+        if self.rowCount() > 0:
+            self.dataChanged.emit(
+                self.index(0, 0),
+                self.index(self.rowCount() - 1, 0),
+                [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole],
+            )
 
     def set_vat_rate_for_all_rows(self, vat_rate: str) -> None:
         self.default_vat_rate = vat_rate
@@ -156,8 +172,8 @@ class InvoiceItemTableModel(QAbstractTableModel):
             return
         for row in self._rows:
             row.vat_rate = vat_rate
-        top_left = self.index(0, 4)
-        bottom_right = self.index(len(self._rows) - 1, 5)
+        top_left = self.index(0, 5)
+        bottom_right = self.index(len(self._rows) - 1, 7)
         self.dataChanged.emit(
             top_left,
             bottom_right,
@@ -170,18 +186,29 @@ class InvoiceItemTableModel(QAbstractTableModel):
     def _value_for(self, row: InvoiceItemRow, column: int) -> str:
         match column:
             case 0:
-                return row.description
+                return translate(self.language, f"item_type_{row.item_type}")
             case 1:
-                return row.quantity
+                return row.description
             case 2:
-                return row.unit
+                return row.quantity
             case 3:
-                return row.unit_price
+                return row.unit
             case 4:
-                return row.vat_rate
+                return row.unit_price
             case 5:
+                return row.vat_rate
+            case 6:
                 return _line_net_total(row)
+            case 7:
+                return _line_gross_total(row)
         return ""
+
+
+def _normalize_item_type(value: str) -> str:
+    normalized = value.strip().lower()
+    if normalized in {"goods", "good", "ware", "waren", "produkt", "product"}:
+        return "goods"
+    return "service"
 
 
 def _line_net_total(row: InvoiceItemRow) -> str:
@@ -190,3 +217,11 @@ def _line_net_total(row: InvoiceItemRow) -> str:
     except (InvalidOperation, ValueError):
         return ""
     return f"{item.net_total:.2f}"
+
+
+def _line_gross_total(row: InvoiceItemRow) -> str:
+    try:
+        item = InvoiceItem.model_validate(row.to_dict())
+    except (InvalidOperation, ValueError):
+        return ""
+    return f"{item.gross_total:.2f}"

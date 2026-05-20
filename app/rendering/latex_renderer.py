@@ -25,11 +25,13 @@ def build_invoice_context(invoice: Invoice) -> dict[str, Any]:
             "line_items": [
                 {
                     "description": item.description,
+                    "item_type": _item_type_label_de(item.item_type),
                     "quantity": item.quantity,
                     "unit": item.unit,
                     "unit_price": item.unit_price,
                     "vat_rate_percent": item.vat_rate_percent,
                     "net_total": item.net_total,
+                    "gross_total": item.gross_total,
                 }
                 for item in invoice.items
             ],
@@ -93,3 +95,7 @@ def _address_lines(address: Address) -> list[str]:
         f"{address.postal_code} {address.city}",
         address.country,
     ]
+
+
+def _item_type_label_de(item_type: str) -> str:
+    return "Ware" if item_type == "goods" else "Dienstleistung"

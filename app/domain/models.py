@@ -55,11 +55,20 @@ def _reject_float(value: Any, field_name: str) -> Any:
 
 
 class InvoiceItem(DomainModel):
+    item_type: str = "service"
     description: str = Field(min_length=1)
     quantity: SerializedDecimal = Field(gt=Decimal("0"))
     unit: str = Field(min_length=1)
     unit_price: SerializedDecimal = Field(ge=Decimal("0"))
     vat_rate: SerializedDecimal = Field(ge=Decimal("0"))
+
+    @field_validator("item_type")
+    @classmethod
+    def normalize_item_type(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"goods", "service"}:
+            raise ValueError("item_type must be goods or service")
+        return normalized
 
     @field_validator("quantity", "unit_price", "vat_rate", mode="before")
     @classmethod

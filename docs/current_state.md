@@ -23,6 +23,8 @@ This document is the active snapshot of the repository.
   persisted finalize-confirmation preference.
 - Built-in tax settings on the invoice page and local payment/note snippets on
   the payment page.
+- Line-item entry supports service and goods positions, shows net and gross
+  line totals, and uses a currency dropdown for the invoice currency.
 - CLI workflows for database initialization, sample draft creation, rendering,
   rendering fallback to TeX, and invoice listing.
 - Neutral e-invoice mapping scaffold in `app/einvoice`.

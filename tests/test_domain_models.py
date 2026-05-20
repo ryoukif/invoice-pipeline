@@ -61,12 +61,22 @@ def test_invoice_can_be_created_from_dict() -> None:
 
     assert invoice.status is InvoiceStatus.DRAFT
     assert invoice.currency == "EUR"
+    assert invoice.items[0].item_type == "service"
     assert invoice.items[0].quantity == Decimal("2.0")
     assert invoice.totals.net == Decimal("270.00")
     assert invoice.totals.vat == Decimal("51.30")
     assert invoice.totals.gross == Decimal("321.30")
     assert invoice.vat_breakdown[0].vat_rate == Decimal("0.19")
     assert invoice.vat_breakdown[0].gross == Decimal("321.30")
+
+
+def test_invoice_item_accepts_goods_type() -> None:
+    data = sample_invoice_data()
+    data["items"][0]["item_type"] = "goods"  # type: ignore[index]
+
+    invoice = Invoice.model_validate(data)
+
+    assert invoice.items[0].item_type == "goods"
 
 
 def test_negative_quantity_is_rejected() -> None:

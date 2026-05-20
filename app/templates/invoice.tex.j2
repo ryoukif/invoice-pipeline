@@ -56,16 +56,17 @@ Kundenreferenz: & \VAR{ invoice.buyer_reference | latex } \\
 
 \vspace{2em}
 
-\begin{tabularx}{\linewidth}{@{}X r r r r@{}}
+\begin{tabularx}{\linewidth}{@{}l X r r r r@{}}
 \toprule
-Beschreibung & Menge & Einzelpreis & MwSt. & Gesamt netto \\
+Art & Beschreibung & Menge & Einzelpreis & MwSt. & Brutto \\
 \midrule
 \BLOCK{ for item in invoice.line_items }
+\VAR{ item.item_type | latex } &
 \VAR{ item.description | latex } &
 \VAR{ item.quantity | decimal_de }~\VAR{ item.unit | latex } &
-\VAR{ item.unit_price | money } &
+\VAR{ item.unit_price | money(invoice.currency) } &
 \VAR{ item.vat_rate_percent | decimal_de }\,\% &
-\VAR{ item.net_total | money } \\
+\VAR{ item.gross_total | money(invoice.currency) } \\
 \BLOCK{ endfor }
 \bottomrule
 \end{tabularx}
@@ -74,9 +75,9 @@ Beschreibung & Menge & Einzelpreis & MwSt. & Gesamt netto \\
 
 \begin{flushright}
 \begin{tabular}{@{}lr@{}}
-Netto: & \VAR{ invoice.totals.net | money } \\
-MwSt.: & \VAR{ invoice.totals.vat | money } \\
-\textbf{Brutto:} & \textbf{\VAR{ invoice.totals.gross | money }} \\
+Netto: & \VAR{ invoice.totals.net | money(invoice.currency) } \\
+MwSt.: & \VAR{ invoice.totals.vat | money(invoice.currency) } \\
+\textbf{Brutto:} & \textbf{\VAR{ invoice.totals.gross | money(invoice.currency) }} \\
 \end{tabular}
 \end{flushright}
 
@@ -88,9 +89,9 @@ MwSt. & Netto & Steuer & Brutto \\
 \midrule
 \BLOCK{ for vat in invoice.vat_breakdown }
 \VAR{ vat.vat_rate_percent | decimal_de }\,\% &
-\VAR{ vat.net | money } &
-\VAR{ vat.vat | money } &
-\VAR{ vat.gross | money } \\
+\VAR{ vat.net | money(invoice.currency) } &
+\VAR{ vat.vat | money(invoice.currency) } &
+\VAR{ vat.gross | money(invoice.currency) } \\
 \BLOCK{ endfor }
 \bottomrule
 \end{tabular}

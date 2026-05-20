@@ -44,6 +44,7 @@ def sample_invoice() -> Invoice:
             "buyer_reference": "BR-42",
             "items": [
                 {
+                    "item_type": "service",
                     "description": "Beratung & Konzeption 50%_#{}",
                     "quantity": "2.0",
                     "unit": "h",
@@ -76,7 +77,9 @@ def test_build_invoice_context_contains_plain_template_data() -> None:
     invoice = context["invoice"]
     assert invoice["number"] == "2026-0001"
     assert invoice["seller"]["address_lines"] == ["Musterstrasse 1", "12345 Musterstadt", "DE"]
+    assert invoice["line_items"][0]["item_type"] == "Dienstleistung"
     assert invoice["line_items"][0]["net_total"] == Decimal("150.00")
+    assert invoice["line_items"][0]["gross_total"] == Decimal("178.50")
     assert set(invoice) >= {"customer", "line_items", "totals", "vat_breakdown"}
 
 
@@ -88,6 +91,7 @@ def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
     assert "2026-0001" in rendered
     assert r"Muster GmbH \& Co. KG\_\#\{\}" in rendered
     assert r"Beratung \& Konzeption 50\%\_\#\{\}" in rendered
+    assert "Dienstleistung" in rendered
     assert "321,30 EUR" in rendered
     assert "20.05.2026" in rendered
     assert r"\VAR{" not in rendered

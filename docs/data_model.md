@@ -46,6 +46,7 @@ Accepted payload style:
 
 ```json
 {
+  "item_type": "service",
   "quantity": "2.0",
   "unit_price": "75.00",
   "vat_rate": "0.19"
@@ -71,6 +72,10 @@ net_total = quantity * unit_price
 vat_amount = net_total * vat_rate
 gross_total = net_total + vat_amount
 ```
+
+Line items support `item_type` values of `service` and `goods`. The type is
+descriptive metadata for UI/PDF presentation; VAT and totals are calculated the
+same way for both goods and services.
 
 The invoice groups VAT totals by `vat_rate` and exposes the result through
 `invoice.vat_breakdown`.

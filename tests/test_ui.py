@@ -47,24 +47,30 @@ def test_item_table_model_adds_edits_and_removes_rows(qt_app: QApplication) -> N
 
     model.add_empty_row()
     assert model.rowCount() == 1
-    assert model.headerData(0, Qt.Orientation.Horizontal) == "Beschreibung"
+    assert model.headerData(0, Qt.Orientation.Horizontal) == "Art"
 
-    assert model.setData(model.index(0, 0), "Beratung")
-    assert model.setData(model.index(0, 1), "2.0")
-    assert model.setData(model.index(0, 3), "75.00")
+    assert model.data(model.index(0, 0), Qt.ItemDataRole.DisplayRole) == "Dienstleistung"
+    assert model.setData(model.index(0, 0), "Ware")
+    assert model.setData(model.index(0, 1), "Notebook")
+    assert model.setData(model.index(0, 2), "2.0")
+    assert model.setData(model.index(0, 4), "75.00")
 
-    assert model.data(model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "150.00"
-    assert model.items_as_dicts()[0]["description"] == "Beratung"
+    assert model.data(model.index(0, 0), Qt.ItemDataRole.DisplayRole) == "Ware"
+    assert model.data(model.index(0, 6), Qt.ItemDataRole.DisplayRole) == "150.00"
+    assert model.data(model.index(0, 7), Qt.ItemDataRole.DisplayRole) == "178.50"
+    assert model.items_as_dicts()[0]["item_type"] == "goods"
+    assert model.items_as_dicts()[0]["description"] == "Notebook"
 
     model.set_vat_rate_for_all_rows("0.07")
-    assert model.data(model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "0.07"
+    assert model.data(model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "0.07"
+    assert model.data(model.index(0, 7), Qt.ItemDataRole.DisplayRole) == "160.50"
 
     model.remove_row(0)
     assert model.rowCount() == 0
 
     model.set_vat_rate_for_all_rows("0.00")
     model.add_empty_row()
-    assert model.data(model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "0.00"
+    assert model.data(model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "0.00"
 
 
 def test_invoice_form_collects_invoice_data(qt_app: QApplication) -> None:
@@ -73,16 +79,19 @@ def test_invoice_form_collects_invoice_data(qt_app: QApplication) -> None:
     form.customer_street.setText("Kundenweg 5")
     form.customer_postal_code.setText("54321")
     form.customer_city.setText("Kundenstadt")
-    form.item_model.setData(form.item_model.index(0, 0), "Beratung")
-    form.item_model.setData(form.item_model.index(0, 1), "2.0")
-    form.item_model.setData(form.item_model.index(0, 3), "75.00")
+    form.item_model.setData(form.item_model.index(0, 0), "Dienstleistung")
+    form.item_model.setData(form.item_model.index(0, 1), "Beratung")
+    form.item_model.setData(form.item_model.index(0, 2), "2.0")
+    form.item_model.setData(form.item_model.index(0, 4), "75.00")
+    form.currency_combo.setCurrentText("CHF")
 
     data = form.collect_invoice_data()
 
     assert data["seller"]["name"] == "Beispiel Studio"
     assert data["customer"]["name"] == "Muster GmbH"
+    assert data["items"][0]["item_type"] == "service"
     assert data["items"][0]["unit_price"] == "75.00"
-    assert data["currency"] == "EUR"
+    assert data["currency"] == "CHF"
 
 
 def test_invoice_form_ignores_blank_default_item(qt_app: QApplication) -> None:
@@ -124,18 +133,20 @@ def test_invoice_form_switches_to_english(qt_app: QApplication) -> None:
     ]
     assert form.add_item_button.text() == "Add Item"
     assert form.validation_group.title() == "Validation"
-    assert form.item_model.headerData(0, Qt.Orientation.Horizontal) == "Description"
+    assert form.item_model.headerData(0, Qt.Orientation.Horizontal) == "Type"
+    assert form.item_model.headerData(1, Qt.Orientation.Horizontal) == "Description"
     assert form.tax_preset_combo.itemText(1) == "Reduced 7%"
     assert form.payment_snippet_combo.itemText(0) == "Payment due in 14 days"
 
 
 def test_invoice_form_applies_tax_preset(qt_app: QApplication) -> None:
     form = InvoiceForm()
-    form.item_model.setData(form.item_model.index(0, 0), "Beratung")
+    form.item_model.setData(form.item_model.index(0, 1), "Beratung")
 
     form.apply_tax_preset(tax_preset_by_key("small_business"))
 
-    assert form.item_model.data(form.item_model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "0.00"
+    assert form.item_model.data(form.item_model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "0.00"
+    assert form.item_model.data(form.item_model.index(0, 7), Qt.ItemDataRole.DisplayRole) == "0.00"
     assert "14 Tagen" in form.payment_terms_edit.toPlainText()
     assert "§ 19 UStG" in form.notes_edit.toPlainText()
 
@@ -152,14 +163,14 @@ def test_invoice_form_applies_payment_and_note_snippets(qt_app: QApplication) ->
 
 def test_invoice_form_tax_combo_applies_immediately_and_notes_once(qt_app: QApplication) -> None:
     form = InvoiceForm()
-    form.item_model.setData(form.item_model.index(0, 0), "Beratung")
+    form.item_model.setData(form.item_model.index(0, 1), "Beratung")
     form.notes_edit.setPlainText("Eigene Notiz")
 
     form.tax_preset_combo.setCurrentIndex(2)
     form.tax_preset_combo.setCurrentIndex(1)
     form.tax_preset_combo.setCurrentIndex(1)
 
-    assert form.item_model.data(form.item_model.index(0, 4), Qt.ItemDataRole.DisplayRole) == "0.07"
+    assert form.item_model.data(form.item_model.index(0, 5), Qt.ItemDataRole.DisplayRole) == "0.07"
     assert "Eigene Notiz" in form.notes_edit.toPlainText()
     assert "Umsatzsteuerfreie Leistung." not in form.notes_edit.toPlainText()
     assert form.notes_edit.toPlainText().count("Ermäßigter Umsatzsteuersatz.") == 1
