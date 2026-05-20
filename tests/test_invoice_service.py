@@ -239,6 +239,22 @@ def test_finalized_records_are_not_loaded_as_editable_drafts() -> None:
         service.load_draft(result.invoice_id)
 
 
+def test_finalize_preserves_blank_country_fields() -> None:
+    service = make_service(make_test_dir())
+    data = sample_invoice_data()
+    data["seller"]["address"]["country"] = None  # type: ignore[index]
+    data["customer"]["address"]["country"] = None  # type: ignore[index]
+
+    draft = service.create_draft(data)
+    result = service.finalize_invoice(draft)
+    stored = service.load_invoice(result.invoice_id)
+
+    assert result.snapshot.invoice.seller.address.country is None
+    assert result.snapshot.invoice.customer.address.country is None
+    assert stored.seller.address.country is None
+    assert stored.customer.address.country is None
+
+
 def test_finalization_failure_does_not_save_final_record() -> None:
     root = make_test_dir()
     repository = InvoiceRepository(root / "invoices.sqlite3")

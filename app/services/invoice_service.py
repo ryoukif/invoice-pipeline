@@ -226,7 +226,6 @@ def _replace_invoice_state(
     data = invoice.model_dump(
         mode="python",
         exclude={"totals", "vat_breakdown"},
-        exclude_none=True,
     )
     data["status"] = status.value
     data["invoice_number"] = invoice_number
