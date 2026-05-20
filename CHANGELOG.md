@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 - 2026-05-20
+## 0.9.0 - 2026-05-20
 
 - Initial source distribution preparation.
 - PyQt invoice editor with seller/customer presets and line-item templates.

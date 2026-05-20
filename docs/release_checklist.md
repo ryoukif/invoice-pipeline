@@ -11,4 +11,4 @@ Use this checklist before publishing a source release.
 7. Commit release-preparation changes.
 8. Push the release branch to GitHub and verify GitHub Actions.
 9. Merge to `master`.
-10. Tag the release as `v0.1.0`.
+10. Tag the release as `v0.9.0`.
