@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtWidgets import QInputDialog, QMainWindow, QMessageBox, QScrollArea
+from PyQt6.QtWidgets import (
+    QHBoxLayout,
+    QInputDialog,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 from pydantic import ValidationError
 
 from app.services.invoice_service import InvoiceService, InvoiceServiceError
@@ -16,12 +24,13 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.service = service or InvoiceService.from_paths()
         self.form = InvoiceForm()
-        scroll_area = QScrollArea()
-        scroll_area.setWidgetResizable(True)
-        scroll_area.setWidget(self.form)
-        self.setCentralWidget(scroll_area)
+        self.load_draft_button = QPushButton("Rechnung laden")
+        self.save_draft_button = QPushButton("Entwurf speichern")
+        self.preview_button = QPushButton("PDF-Vorschau erzeugen")
+        self.finalize_button = QPushButton("Finalisieren")
+        self.setCentralWidget(self._central_widget())
         self.setWindowTitle("Invoice Pipeline")
-        self.resize(980, 820)
+        self.resize(1120, 760)
         self._connect_actions()
 
     def save_draft(self) -> None:
@@ -76,15 +85,31 @@ class MainWindow(QMainWindow):
         self.form.clear_errors()
 
     def _connect_actions(self) -> None:
-        self.form.save_draft_button.clicked.connect(self.save_draft)
-        self.form.preview_button.clicked.connect(self.preview_pdf)
-        self.form.finalize_button.clicked.connect(self.finalize_invoice)
-        self.form.load_draft_button.clicked.connect(self.load_draft)
+        self.save_draft_button.clicked.connect(self.save_draft)
+        self.preview_button.clicked.connect(self.preview_pdf)
+        self.finalize_button.clicked.connect(self.finalize_invoice)
+        self.load_draft_button.clicked.connect(self.load_draft)
 
     def _show_error(self, exc: Exception) -> None:
         messages = _messages_from_exception(exc)
         self.form.show_errors(messages)
         QMessageBox.warning(self, "Fehler", "\n".join(messages))
+
+    def _central_widget(self) -> QWidget:
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+        layout.addWidget(self.form, stretch=1)
+        layout.addLayout(self._action_bar())
+        return widget
+
+    def _action_bar(self) -> QHBoxLayout:
+        layout = QHBoxLayout()
+        layout.addWidget(self.load_draft_button)
+        layout.addWidget(self.save_draft_button)
+        layout.addWidget(self.preview_button)
+        layout.addStretch()
+        layout.addWidget(self.finalize_button)
+        return layout
 
 
 def _messages_from_exception(exc: Exception) -> list[str]:

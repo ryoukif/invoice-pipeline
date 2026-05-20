@@ -69,6 +69,23 @@ def test_invoice_form_ignores_blank_default_item(qt_app: QApplication) -> None:
     assert data["items"] == []
 
 
+def test_invoice_form_uses_sidebar_pages(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+
+    assert form.page_titles() == [
+        "Verkaeufer",
+        "Kunde",
+        "Rechnung",
+        "Positionen",
+        "Zahlung & Notizen",
+    ]
+    assert form.pages.count() == 5
+
+    form.navigation.setCurrentRow(3)
+
+    assert form.pages.currentIndex() == 3
+
+
 def test_main_window_save_preview_and_finalize_call_service(qt_app: QApplication) -> None:
     service = FakeInvoiceService()
     window = MainWindow(service=service)
@@ -80,6 +97,16 @@ def test_main_window_save_preview_and_finalize_call_service(qt_app: QApplication
         window.finalize_invoice()
 
     assert service.calls == ["create_draft", "save_draft", "create_draft", "preview", "create_draft", "finalize"]
+
+
+def test_main_window_owns_workflow_actions(qt_app: QApplication) -> None:
+    window = MainWindow(service=FakeInvoiceService())
+
+    assert window.load_draft_button.text() == "Rechnung laden"
+    assert window.save_draft_button.text() == "Entwurf speichern"
+    assert window.preview_button.text() == "PDF-Vorschau erzeugen"
+    assert window.finalize_button.text() == "Finalisieren"
+    assert not hasattr(window.form, "save_draft_button")
 
 
 def test_main_window_shows_service_errors(qt_app: QApplication) -> None:

@@ -14,8 +14,12 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QLayout,
     QPushButton,
     QPlainTextEdit,
+    QSizePolicy,
+    QStackedWidget,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -26,6 +30,14 @@ from app.ui.item_table_model import InvoiceItemTableModel
 
 
 class InvoiceForm(QWidget):
+    PAGE_TITLES = [
+        "Verkaeufer",
+        "Kunde",
+        "Rechnung",
+        "Positionen",
+        "Zahlung & Notizen",
+    ]
+
     def __init__(self) -> None:
         super().__init__()
         self.item_model = InvoiceItemTableModel()
@@ -113,6 +125,12 @@ class InvoiceForm(QWidget):
     def clear_errors(self) -> None:
         self.errors.clear()
 
+    def page_titles(self) -> list[str]:
+        return [
+            self.navigation.item(index).text()
+            for index in range(self.navigation.count())
+        ]
+
     def _build_ui(self) -> None:
         self.seller_name = QLineEdit("Beispiel Studio")
         self.seller_street = QLineEdit("Musterstrasse 1")
@@ -136,6 +154,8 @@ class InvoiceForm(QWidget):
         self.service_date_enabled = QCheckBox("Leistungsdatum setzen")
         self.service_date_edit = QDateEdit(QDate.currentDate())
         self.service_date_edit.setCalendarPopup(True)
+        self.service_date_edit.setEnabled(False)
+        self.service_date_enabled.toggled.connect(self.service_date_edit.setEnabled)
         self.buyer_reference = QLineEdit()
 
         self.payment_terms_edit = QPlainTextEdit()
@@ -156,37 +176,26 @@ class InvoiceForm(QWidget):
         self.add_item_button.clicked.connect(self.add_item)
         self.remove_item_button.clicked.connect(self.remove_selected_item)
 
-        self.save_draft_button = QPushButton("Entwurf speichern")
-        self.preview_button = QPushButton("PDF-Vorschau erzeugen")
-        self.finalize_button = QPushButton("Finalisieren")
-        self.load_draft_button = QPushButton("Rechnung laden")
+        self.navigation = QListWidget()
+        self.navigation.addItems(self.PAGE_TITLES)
+        self.navigation.setFixedWidth(170)
+        self.navigation.setCurrentRow(0)
+
+        self.pages = QStackedWidget()
+        self.pages.addWidget(_page(self._seller_layout()))
+        self.pages.addWidget(_page(self._customer_layout()))
+        self.pages.addWidget(_page(self._invoice_layout()))
+        self.pages.addWidget(self._items_page())
+        self.pages.addWidget(self._payment_page())
+        self.pages.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.navigation.currentRowChanged.connect(self.pages.setCurrentIndex)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(_group("Verkaeufer", self._seller_layout()))
-        layout.addWidget(_group("Kunde", self._customer_layout()))
-        layout.addWidget(_group("Rechnung", self._invoice_layout()))
-        layout.addWidget(QLabel("Positionen"))
-        layout.addWidget(self.items_view)
-        item_buttons = QHBoxLayout()
-        item_buttons.addWidget(self.add_item_button)
-        item_buttons.addWidget(self.remove_item_button)
-        item_buttons.addStretch()
-        layout.addLayout(item_buttons)
-        layout.addWidget(QLabel("Zahlungsbedingungen"))
-        layout.addWidget(self.payment_terms_edit)
-        layout.addWidget(QLabel("Notizen"))
-        layout.addWidget(self.notes_edit)
-        action_buttons = QHBoxLayout()
-        for button in (
-            self.save_draft_button,
-            self.preview_button,
-            self.finalize_button,
-            self.load_draft_button,
-        ):
-            action_buttons.addWidget(button)
-        layout.addLayout(action_buttons)
-        layout.addWidget(QLabel("Validierung"))
-        layout.addWidget(self.errors)
+        content_layout = QHBoxLayout()
+        content_layout.addWidget(self.navigation)
+        content_layout.addWidget(self.pages, stretch=1)
+        layout.addLayout(content_layout, stretch=1)
+        layout.addWidget(_group("Validierung", _widget_layout(self.errors)))
 
     def _seller_layout(self) -> QFormLayout:
         layout = QFormLayout()
@@ -221,11 +230,44 @@ class InvoiceForm(QWidget):
         layout.addRow("Kundenreferenz", self.buyer_reference)
         return layout
 
+    def _items_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(QLabel("Positionen"))
+        layout.addWidget(self.items_view, stretch=1)
+        item_buttons = QHBoxLayout()
+        item_buttons.addWidget(self.add_item_button)
+        item_buttons.addWidget(self.remove_item_button)
+        item_buttons.addStretch()
+        layout.addLayout(item_buttons)
+        return page
 
-def _group(title: str, layout: QFormLayout) -> QGroupBox:
+    def _payment_page(self) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.addWidget(QLabel("Zahlungsbedingungen"))
+        layout.addWidget(self.payment_terms_edit)
+        layout.addWidget(QLabel("Notizen"))
+        layout.addWidget(self.notes_edit)
+        return page
+
+
+def _group(title: str, layout: QLayout) -> QGroupBox:
     group = QGroupBox(title)
     group.setLayout(layout)
     return group
+
+
+def _page(layout: QFormLayout) -> QWidget:
+    page = QWidget()
+    page.setLayout(layout)
+    return page
+
+
+def _widget_layout(widget: QWidget) -> QVBoxLayout:
+    layout = QVBoxLayout()
+    layout.addWidget(widget)
+    return layout
 
 
 def _qdate(value: date) -> QDate:
