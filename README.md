@@ -1,10 +1,12 @@
 # Invoice Pipeline
 
-Python scaffold for a future-ready invoice pipeline.
+Local Python application for creating, rendering, storing, and archiving
+customer invoices.
 
-The MVP will create classic PDF invoices first. The architecture keeps the
-validated domain model as the source of truth so later XRechnung, ZUGFeRD, or
-Factur-X exports can be added without rewriting UI or core workflows.
+The current implementation creates classic PDF invoices from a validated
+Pydantic domain model. The same domain model also feeds a neutral e-invoice
+mapping scaffold, but the project does not yet generate or validate compliant
+XRechnung, ZUGFeRD, Factur-X, or EN16931 output.
 
 ## Installation
 
@@ -52,23 +54,26 @@ Standardpfade:
 - Build-Artefakte: `build/`
 - finalisierte Archive: `output/`
 
-## MVP Goal
+## Implemented Scope
 
-The first stable MVP should support:
+The current application supports:
 
-- entering an invoice through PyQt,
+- entering an invoice through PyQt6,
 - calculating line items, VAT, and totals with `Decimal`,
-- assigning a transactional invoice number,
-- rendering a PDF through Jinja2, LaTeX, and XeLaTeX,
-- archiving the finalized JSON snapshot and PDF,
-- persisting invoice data in SQLite,
-- keeping UI, domain, storage, services, and rendering separated.
+- assigning a transactional invoice number during finalization,
+- rendering TeX/PDF through Jinja2, LaTeX, and `latexmk`,
+- archiving finalized PDF, TeX, JSON snapshot, manifest, and compile log,
+- persisting invoice snapshots and archive paths in SQLite,
+- keeping UI, domain, storage, services, rendering, and e-invoice mapping
+  separated.
 
 ## Documentation
 
-The detailed workpackage plan and architecture notes live in `docs/`.
-Implementation should follow the workpackages in order, starting with
-`docs/workpackages/WP00_project_scaffold.md`.
+Current project documentation starts in `docs/README.md` and
+`docs/current_state.md`.
+
+The completed workpackage files in `docs/workpackages/` are implementation
+history, not the active source of truth.
 
 ## Bekannte Grenzen
 

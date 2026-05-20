@@ -1,54 +1,70 @@
-# Data Model Guidelines
+# Data Model
 
-## Ziel
+The current domain model lives in `app/domain/models.py` and uses Pydantic v2.
+It is the source of truth for UI, CLI, PDF rendering, SQLite snapshots, and the
+future e-invoice mapping scaffold.
 
-Das Datenmodell muss stabil genug sein, um sowohl PDF-Rechnungen als auch spätere E-Rechnungen zu unterstützen.
+## Core Models
 
-## Modellstruktur
+- `Address`
+- `Party`
+- `InvoiceItem`
+- `VatBreakdown`
+- `InvoiceTotals`
+- `Invoice`
+- `InvoiceSnapshot`
+- `InvoiceStatus`
 
-Empfohlene Kernmodelle:
+## Invoice Fields
 
-```text
-Address
-Party
-Seller
-Customer
-InvoiceItem
-VatBreakdown
-InvoiceTotals
-Invoice
-InvoiceSnapshot
+`Invoice` currently contains:
+
+- `schema_version`
+- `status`
+- `currency`
+- `seller`
+- `customer`
+- `issue_date`
+- `service_date`
+- `payment_due_date`
+- `invoice_number`
+- `items`
+- `payment_terms`
+- `notes`
+- `buyer_reference`
+
+Computed fields:
+
+- `totals`
+- `vat_breakdown`
+
+## Money Handling
+
+Money-related values use `Decimal`, not `float`.
+
+Accepted payload style:
+
+```json
+{
+  "quantity": "2.0",
+  "unit_price": "75.00",
+  "vat_rate": "0.19"
+}
 ```
 
-## Geldbeträge
+Float inputs for quantities, unit prices, VAT rates, and totals are rejected.
+JSON serialization emits Decimal values as strings to avoid binary rounding
+artifacts.
 
-Alle Geldwerte müssen mit `Decimal` verarbeitet werden.
-
-Nicht verwenden:
-
-```python
-price = 19.99
-```
-
-Verwenden:
-
-```python
-price = Decimal("19.99")
-```
-
-## Rundung
-
-Rundung zentralisieren:
+Rounding is centralized in `app/domain/money.py`:
 
 ```python
 MONEY_QUANT = Decimal("0.01")
 ```
 
-Alle Ausgaben auf zwei Nachkommastellen runden. Intern möglichst deterministisch bleiben.
+## VAT and Totals
 
-## Steuerlogik
-
-Pro Position:
+Per item:
 
 ```text
 net_total = quantity * unit_price
@@ -56,62 +72,41 @@ vat_amount = net_total * vat_rate
 gross_total = net_total + vat_amount
 ```
 
-Zusätzlich Steueraufschlüsselung nach MwSt.-Satz:
+The invoice groups VAT totals by `vat_rate` and exposes the result through
+`invoice.vat_breakdown`.
 
-```text
-19 % → Netto, Steuer, Brutto
-7 %  → Netto, Steuer, Brutto
-0 %  → Netto, Steuer, Brutto
-```
+## Snapshot Versioning
 
-## Wichtige Felder für spätere E-Rechnung
+`InvoiceSnapshot` stores:
 
-Schon im MVP berücksichtigen:
+- `schema_version`
+- `invoice`
+- `calculated_totals`
 
-- seller name
-- seller address
-- seller tax id / VAT id optional
-- customer name
-- customer address
-- customer VAT id optional
-- invoice number
-- issue date
-- service date oder service period optional
-- payment terms
-- payment due date
-- currency, default `EUR`
-- bank account / IBAN optional
-- item description
-- item quantity
-- item unit
-- item unit price
-- item VAT rate
-- totals
-- notes
-- buyer reference optional
+When `calculated_totals` is omitted, it is filled from the invoice totals during
+validation.
 
-## Versionierung
+## E-Invoice Readiness
 
-Jeder Snapshot bekommt:
+The current model already includes many fields needed by later e-invoice work:
 
-```python
-schema_version: str = "1.0"
-```
+- seller and customer address data,
+- seller/customer tax or VAT identifiers,
+- invoice number,
+- issue date,
+- service date,
+- payment due date,
+- currency,
+- IBAN,
+- item quantity/unit/price/VAT rate,
+- totals,
+- notes,
+- buyer reference.
 
-Damit kann später eine Migration für alte Rechnungen geschrieben werden.
+Known future gaps are tracked in `app/einvoice/README.md` and surfaced by
+`map_invoice_to_einvoice_context(...).missing_en16931_inputs`.
 
-## Keine direkte Kopplung an UI
+## Deliberate Non-Coupling
 
-Pydantic-Modelle dürfen keine Qt-Klassen enthalten.
-
-Falsch:
-
-```python
-from PyQt6.QtCore import QDate
-```
-
-Richtig:
-
-```python
-from datetime import date
-```
+Domain models must remain free of UI, SQLite, rendering, and external e-invoice
+library dependencies.

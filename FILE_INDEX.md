@@ -1,6 +1,9 @@
 # File Index
 
 - `README.md`
+- `CONTRIBUTING.md`
+- `docs/README.md`
+- `docs/current_state.md`
 - `docs/appendices/implementation_notes.md`
 - `docs/appendices/latex_template_skeleton.md`
 - `docs/appendices/sample_invoice_json.md`

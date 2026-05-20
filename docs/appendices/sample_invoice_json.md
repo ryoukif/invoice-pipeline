@@ -1,6 +1,7 @@
-# Appendix – Sample Invoice JSON
+# Sample Invoice JSON
 
-Diese Beispielrechnung kann als Fixture verwendet werden.
+The maintained fixture is `tests/fixtures/sample_invoice.json`. This appendix
+shows the same shape for documentation purposes.
 
 ```json
 {
@@ -10,13 +11,14 @@ Diese Beispielrechnung kann als Fixture verwendet werden.
   "seller": {
     "name": "Beispiel Studio",
     "address": {
-      "street": "Musterstraße 1",
+      "street": "Musterstrasse 1",
       "postal_code": "12345",
       "city": "Musterstadt",
       "country": "DE"
     },
     "email": "rechnung@example.com",
-    "vat_id": "DE123456789"
+    "vat_id": "DE123456789",
+    "iban": "DE89370400440532013000"
   },
   "customer": {
     "name": "Muster GmbH & Co. KG",
@@ -25,10 +27,12 @@ Diese Beispielrechnung kann als Fixture verwendet werden.
       "postal_code": "54321",
       "city": "Kundenstadt",
       "country": "DE"
-    }
+    },
+    "email": "buchhaltung@example.test"
   },
   "issue_date": "2026-05-20",
   "service_date": "2026-05-20",
+  "payment_due_date": "2026-06-03",
   "items": [
     {
       "description": "Beratung & Konzeption",
@@ -45,6 +49,7 @@ Diese Beispielrechnung kann als Fixture verwendet werden.
       "vat_rate": "0.19"
     }
   ],
-  "payment_terms": "Bitte überweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen."
+  "payment_terms": "Bitte ueberweisen Sie den Rechnungsbetrag innerhalb von 14 Tagen.",
+  "buyer_reference": "REF-2026-001"
 }
 ```

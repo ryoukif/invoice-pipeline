@@ -1,59 +1,49 @@
-# Appendix – Implementation Notes for Codex
+# Implementation Status Notes
 
-## Pydantic v2
+This file replaces the old developer prompt notes with current implementation
+constraints. For the full state snapshot, see `docs/current_state.md`.
 
-Verwende nach Möglichkeit Pydantic-v2-Stil:
+## Pydantic and Serialization
 
-```python
-from pydantic import BaseModel, Field, computed_field
-```
+The domain and e-invoice scaffold use Pydantic v2 models. Invoice snapshots are
+stored as JSON, and Decimal values serialize as strings.
 
-## Decimal Serialisierung
+## Money Rules
 
-Achte darauf, dass JSON-Snapshots lesbar bleiben. Geldbeträge können als Strings serialisiert werden, um Rundungsartefakte zu vermeiden.
+- Use `Decimal` for money and tax calculations.
+- Reject float inputs for money-related domain fields.
+- Round money output through `app/domain/money.py`.
 
-## PyQt6
+## UI Rules
 
-UI-Widgets sollten Daten aus Formularen in einfache Python-Dicts oder direkt in Pydantic-Modelle überführen.
+- PyQt widgets adapt form data to service calls.
+- UI code must not contain business calculations, SQL, Jinja2, LaTeX compiler
+  calls, or archive rules.
+- Business behavior belongs in `app/domain` and `app/services`.
 
-Nicht:
+## Rendering Rules
 
-```python
-invoice.total = QLabel(...)
-```
+- All user-controlled text must pass through LaTeX escaping before it is written
+  into the template.
+- Tests must not require a real TeX installation.
+- Full TeX integration remains optional and should be skipped when `latexmk` is
+  missing.
 
-Sondern:
+## Storage Rules
 
-```python
-invoice = Invoice.model_validate(form_data)
-```
+- SQL stays in `app/storage`.
+- Finalized invoice records store an immutable JSON snapshot and archive paths.
+- Existing final archive directories are not silently overwritten.
 
-## Fehleranzeige
+## E-Invoice Rules
 
-Pydantic-Fehler können als Liste angezeigt werden:
+- `app/einvoice` is a neutral mapping scaffold only.
+- Do not describe its output as XRechnung-, ZUGFeRD-, Factur-X-, or
+  EN16931-compliant until real generation and validator-backed checks exist.
 
-```text
-- Position 2: Menge muss größer als 0 sein.
-- Kunde: Name fehlt.
-```
+## Current Local Assumptions
 
-## Tests ohne TeX
-
-Die meisten Tests sollen ohne installierte TeX-Distribution laufen. TeX-Integrationstests nur ausführen, wenn `latexmk` gefunden wird.
-
-## Security / Robustness
-
-LaTeX ist kein Sandbox-System. Nutzereingaben nie ungeescaped übernehmen. Für Rechnungen reicht normalerweise striktes Escaping und keine freie LaTeX-Eingabe durch Nutzer.
-
-## Internationalisierung
-
-MVP: Deutsch, EUR, deutsche Datums- und Zahlenformatierung.
-
-Später möglich:
-
-- Sprache
-- Währung
-- Steuersätze
-- Reverse Charge
-- Kleinunternehmerregelung
-- innergemeinschaftliche Lieferung
+- Language and formatting: German invoice output.
+- Currency default: `EUR`.
+- Single-user local SQLite runtime.
+- No authentication or authorization layer.

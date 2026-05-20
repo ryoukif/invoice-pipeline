@@ -1,105 +1,87 @@
 # Rendering Pipeline
 
-## Ziel
+The current rendering pipeline turns a validated `Invoice` domain model into a
+LaTeX file and, when a local TeX toolchain is available, into a PDF.
 
-Eine validierte Rechnung wird aus dem Domain-Modell in eine `.tex`-Datei gerendert und anschließend über XeLaTeX/latexmk in ein PDF kompiliert.
-
-## Ablauf
+## Flow
 
 ```text
-Invoice model
-  ↓
-Render context dict
-  ↓
-Jinja2 template invoice.tex.j2
-  ↓
-build/invoice_2026-0001.tex
-  ↓
-latexmk -xelatex
-  ↓
-build/invoice_2026-0001.pdf
-  ↓
-output/2026/2026-0001_customer.pdf
+Invoice
+  -> app.rendering.latex_renderer.build_invoice_context
+  -> app/templates/invoice.tex.j2
+  -> build/<invoice-number-or-draft-date>/invoice.tex
+  -> latexmk -xelatex
+  -> build/<invoice-number-or-draft-date>/invoice.pdf
+  -> output/<year>/<invoice-number>_<customer>/invoice.pdf for final invoices
 ```
 
-## Warum Jinja2 statt LaTeX im Python-Code?
+Draft preview builds use:
 
-- Vorlage bleibt für Menschen lesbar.
-- Layoutänderungen brauchen keine Änderung an Python-Logik.
-- Designerisches Arbeiten bleibt in `.tex.j2`.
-- Tests können Renderkontext und TeX-Ausgabe prüfen.
+```text
+build/draft_<issue-date>/invoice.tex
+```
 
-## Jinja2-Delimiter für LaTeX
+Final invoices use:
 
-Normale Jinja2-Syntax kollidiert mit LaTeX-Klammern. Daher eigene Delimiter verwenden:
+```text
+build/<invoice-number>/invoice.tex
+```
+
+## Jinja2 Setup
+
+`app/rendering/jinja_env.py` configures delimiters that do not collide with
+normal LaTeX syntax:
 
 ```python
-Environment(
-    block_start_string=r"\BLOCK{",
-    block_end_string="}",
-    variable_start_string=r"\VAR{",
-    variable_end_string="}",
-    comment_start_string=r"\#{",
-    comment_end_string="}",
-)
+block_start_string = r"\BLOCK{"
+variable_start_string = r"\VAR{"
+comment_start_string = r"\#{"
 ```
 
-## LaTeX-Escaping
+The template file is `app/templates/invoice.tex.j2`.
 
-Alle freien Texte aus Nutzereingaben müssen escaped werden:
+## Escaping and Formatting
 
-- Kundennamen
-- Adressen
-- Positionstexte
-- Notizen
-- Zahlungsbedingungen
+`app/rendering/latex_escape.py` escapes user-controlled text before it reaches
+LaTeX output.
 
-Nicht escapen:
+The renderer formats:
 
-- kontrollierte LaTeX-Fragmente aus eigenen Templates
-- Zahlen, die über eigene Formatter laufen
-- Datumswerte, die formatiert werden
+- dates as German-style dates,
+- decimals and money values for German invoice output,
+- VAT rates as percentages,
+- address blocks from domain addresses.
 
-## Compilerstrategie
+Free text such as names, addresses, item descriptions, notes, and payment terms
+is escaped. Template-owned LaTeX structure is not escaped.
 
-Primär:
+## Compiler Behavior
+
+`app/rendering/tex_compiler.py` calls:
 
 ```bash
-latexmk -xelatex -interaction=nonstopmode -halt-on-error invoice.tex
+latexmk -xelatex -interaction=nonstopmode -halt-on-error -outdir=<build-dir> invoice.tex
 ```
 
-Fallback optional:
+If `latexmk` is unavailable, `TexCompilerUnavailable` is raised. If compilation
+fails or no PDF is produced, `TexCompilerError` includes the TeX path and a log
+excerpt when available.
 
-```bash
-xelatex -interaction=nonstopmode -halt-on-error invoice.tex
-xelatex -interaction=nonstopmode -halt-on-error invoice.tex
-```
+Tests mock the compiler, so the normal test suite does not require a TeX
+installation.
 
-## Fehlerbehandlung
+## Final Archive
 
-Bei Compilerfehlern:
-
-- vollständiges `.log` im Build-Verzeichnis behalten
-- kurzen Fehlerauszug anzeigen
-- Pfad zur `.tex`-Datei anzeigen
-- keine Rechnung finalisieren, wenn PDF nicht erzeugt wurde
-
-## Build-Verzeichnis
-
-Jede Rechnung bekommt idealerweise ein isoliertes Build-Verzeichnis:
+For finalized invoices, `ArchiveService` copies the generated artifacts into an
+immutable archive directory:
 
 ```text
-build/2026-0001/
-  invoice.tex
+output/<year>/<invoice-number>_<customer-slug>/
   invoice.pdf
-  invoice.log
-  invoice.aux
+  invoice.tex
+  invoice.json
+  manifest.json
+  compile.log
 ```
 
-## Output-Dateiname
-
-Empfohlen:
-
-```text
-output/2026/2026-0001_muster_gmbh.pdf
-```
+`compile.log` is included only when it exists.

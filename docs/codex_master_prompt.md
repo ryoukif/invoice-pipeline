@@ -1,33 +1,28 @@
-# Codex Master Prompt
+# Legacy Codex Prompt Archive
 
-Verwende diesen Prompt als Startanweisung für Codex.
+This file is retained only as implementation history. It was the original
+developer prompt used to guide the WP00-WP11 build-out. The active project
+state is now documented in:
 
-```text
-Du arbeitest in einem Python-Projekt für eine zukunftssichere Kundenrechnungs-Pipeline.
+- `docs/current_state.md`
+- `docs/architecture.md`
+- `docs/data_model.md`
+- `docs/rendering_pipeline.md`
+- `CONTRIBUTING.md`
 
-Zielstack:
+For new development, use those documents instead of this legacy prompt.
+
+## Original Intent, Condensed
+
 - Python 3.12+
-- PyQt6
-- SQLite
-- Pydantic v2
-- Jinja2
-- XeLaTeX / latexmk
-- pytest
-
-Architekturprinzipien:
-- UI enthält keine Geschäftslogik.
-- Domain-Modelle enthalten keine UI- oder DB-Abhängigkeiten.
-- Rechnungsberechnung nutzt Decimal, niemals float.
-- Rendering ist von Speicherung und UI getrennt.
-- Finalisierte Rechnungen sind unveränderliche Snapshots.
-- Die Architektur muss spätere E-Rechnungen wie XRechnung/ZUGFeRD ermöglichen.
-- Jeder Slice muss Tests oder zumindest klare Smoke-Checks enthalten.
-
-Arbeite immer nur am aktuellen Workpackage.
-Verändere keine anderen Bereiche unnötig.
-Erkläre am Ende:
-1. welche Dateien geändert wurden,
-2. wie man die Änderung testet,
-3. welche Architekturannahmen gelten,
-4. welche offenen Punkte bleiben.
-```
+- PyQt6 UI
+- SQLite storage
+- Pydantic v2 domain models
+- Jinja2 and LaTeX rendering
+- pytest coverage
+- no business logic in UI classes
+- no UI or DB dependencies in the domain layer
+- Decimal money calculations
+- immutable finalized snapshots
+- architecture prepared for later e-invoice work
+- each implementation slice verified with tests or smoke checks

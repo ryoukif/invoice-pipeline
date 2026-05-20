@@ -1,156 +1,140 @@
-# Architecture Notes
+# Architecture
 
-## Ziel
+The implemented application captures invoice data, persists snapshots, renders
+LaTeX/PDF output, and archives finalized invoices. The architecture keeps the
+validated domain model as the source of truth so PDF output, storage, UI, CLI,
+and future e-invoice exports stay separated.
 
-Die Anwendung soll Rechnungen erfassen, speichern, rendern und archivieren. Sie soll später um E-Rechnungsformate erweitert werden können, ohne die UI oder das Datenmodell grundlegend umzubauen.
+## Module Boundaries
 
-## Schichten
+### UI Layer
 
-### 1. UI Layer
+Package: `app/ui/`
 
-Paket: `app/ui/`
+Current role:
 
-Aufgabe:
+- collect form input through PyQt6 widgets,
+- convert UI state into plain Python data,
+- call `InvoiceService`,
+- display validation and workflow errors,
+- keep business rules, SQL, and LaTeX details outside the UI.
 
-- Eingaben erfassen
-- Validierungsfehler anzeigen
-- Rechnungsentwurf öffnen/speichern/finalisieren
-- PDF-Erzeugung starten
-- keine Berechnungslogik
-- keine SQL-Zugriffe
-- keine direkten LaTeX-Aufrufe
+### Application Services
 
-### 2. Application Service Layer
+Package: `app/services/`
 
-Paket: `app/services/`
+Current role:
 
-Aufgabe:
+- create and save draft invoices,
+- load editable drafts,
+- render draft previews,
+- allocate invoice numbers during finalization,
+- render final PDFs,
+- archive final artifacts,
+- save final snapshot records,
+- re-render PDFs from final snapshots.
 
-- Workflows koordinieren
-- Rechnung als Entwurf speichern
-- Rechnung finalisieren
-- Nummer vergeben
-- Renderer aufrufen
-- Archiv schreiben
+Main classes:
 
-Beispiel:
+- `InvoiceService`
+- `RenderService`
+- `ArchiveService`
 
-```python
-InvoiceService.create_draft(...)
-InvoiceService.update_draft(...)
-InvoiceService.finalize_invoice(...)
-RenderService.render_pdf(...)
-ArchiveService.archive_final_invoice(...)
-```
+### Domain Layer
 
-### 3. Domain Layer
+Package: `app/domain/`
 
-Paket: `app/domain/`
+Current role:
 
-Aufgabe:
+- Pydantic v2 models,
+- `Decimal` money handling,
+- float rejection for money fields,
+- VAT and totals calculation,
+- invoice status model,
+- invoice number formatting.
 
-- Pydantic-Modelle
-- Geldbeträge mit `Decimal`
-- Steuerberechnung
-- Summenlogik
-- Statuslogik
-- keine UI-Abhängigkeiten
-- keine Datenbank-Abhängigkeiten
+The domain layer has no PyQt, SQLite, Jinja2, or subprocess dependencies.
 
-### 4. Storage Layer
+### Storage Layer
 
-Paket: `app/storage/`
+Package: `app/storage/`
 
-Aufgabe:
+Current role:
 
-- SQLite-Verbindung
-- Schema
-- Repositories
-- Transaktionen
-- Migrationen
+- SQLite connection setup,
+- schema initialization,
+- lightweight schema migration for archive columns,
+- invoice snapshot persistence,
+- invoice record listing/loading,
+- yearly invoice sequence allocation.
 
-### 5. Rendering Layer
+SQL access is kept in this layer.
 
-Paket: `app/rendering/`
+### Rendering Layer
 
-Aufgabe:
+Package: `app/rendering/`
 
-- Jinja2-LaTeX-Umgebung
-- LaTeX-Escaping
-- Template-Rendering
-- XeLaTeX/latexmk-Aufruf
-- Build-Verzeichnis verwalten
-- Compilerfehler lesbar machen
+Current role:
 
-### 6. Future E-Invoice Layer
+- configure Jinja2 for LaTeX templates,
+- escape user-controlled text for LaTeX,
+- format dates, decimals, money, and VAT rates,
+- render `app/templates/invoice.tex.j2`,
+- call `latexmk -xelatex`,
+- surface compiler errors with log excerpts.
 
-Späteres Paket: `app/einvoice/`
+### E-Invoice Scaffold
 
-Aufgabe:
+Package: `app/einvoice/`
 
-- EN16931-konforme Daten aus Domain-Modell ableiten
-- XRechnung-XML erzeugen
-- Factur-X/ZUGFeRD-XML erzeugen
-- PDF/A-3 mit XML-Anhang erstellen
+Current role:
 
-## Wichtige Designentscheidung
+- map `Invoice` into a neutral `EinvoiceContext`,
+- expose likely missing EN16931 inputs for future work,
+- keep the domain model as the source of truth.
 
-Die Anwendung speichert nicht nur berechnete Werte, sondern auch einen **Snapshot** der finalisierten Rechnung. Dieser Snapshot dient als Grundlage für:
+It does not generate XML, attach XML to PDF/A-3, run Schematron validation, or
+claim XRechnung/ZUGFeRD/Factur-X/EN16931 compliance.
 
-- Nachvollziehbarkeit
-- spätere PDF-Neuerzeugung
-- spätere E-Rechnung
-- Audit-Trail
-- Fehleranalyse
-
-## Statusmodell
+## Finalization Flow
 
 ```text
-DRAFT       bearbeitbar, keine finale Rechnungsnummer nötig
-FINAL       unveränderlich, Rechnungsnummer vergeben, PDF archiviert
-CANCELLED   Storno oder kaufmännisch ungültig gemacht
+Draft Invoice
+  -> validate service preconditions
+  -> allocate invoice number
+  -> create FINAL invoice snapshot
+  -> render invoice.tex
+  -> compile invoice.pdf
+  -> archive pdf, tex, snapshot, manifest, optional compile.log
+  -> persist final record in SQLite
 ```
 
-Optional später:
+If rendering, compilation, archiving, or persistence fails, the service raises
+`InvoiceServiceError` and does not silently mark the invoice as finalized.
+
+## Source of Truth
+
+The PDF is only an output artifact. The durable source of truth is:
 
 ```text
-SENT
-PAID
-OVERDUE
+InvoiceSnapshot JSON + schema_version
 ```
 
-## Regel für Finalisierung
+The archive stores:
 
-Eine Rechnung darf erst finalisiert werden, wenn:
+- `invoice.pdf`
+- `invoice.tex`
+- `invoice.json`
+- `manifest.json`
+- `compile.log` when available
 
-- Kunde vollständig ist,
-- mindestens eine Position vorhanden ist,
-- alle Mengen > 0 sind,
-- alle Preise >= 0 sind,
-- Steuerangaben konsistent sind,
-- Rechnungsdatum gesetzt ist,
-- Ausstellerdaten gesetzt sind,
-- Nummer erfolgreich vergeben wurde,
-- PDF erfolgreich erzeugt wurde,
-- Snapshot erfolgreich archiviert wurde.
-
-## Zukunftssicherheit
-
-Nicht direkt `invoice.pdf` als Wahrheit behandeln. Das PDF ist nur eine Repräsentation. Die Wahrheit ist:
+## Status Model
 
 ```text
-InvoiceSnapshot JSON + Domain Model Version
+DRAFT       editable, no final invoice number
+FINAL       immutable service-level snapshot, invoice number assigned
+CANCELLED   domain status reserved for cancellation workflows
 ```
 
-Empfohlen:
-
-```json
-{
-  "schema_version": "1.0",
-  "invoice": { "...": "..." },
-  "calculated_totals": { "...": "..." },
-  "rendered_files": {
-    "pdf": "output/2026/2026-0001_customer.pdf"
-  }
-}
-```
+Sending, payment tracking, overdue state, and cancellation workflows are not
+implemented yet.
