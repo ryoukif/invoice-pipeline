@@ -18,6 +18,19 @@ python -m venv .venv
 python -m pip install -e .
 ```
 
+## Windows Launcher
+
+On Windows, the app can be started with:
+
+```cmd
+start_invoice_app.cmd
+```
+
+The launcher checks for Python 3.12+, `latexmk`, and `xelatex`. If Python
+packages are missing, it installs the project dependencies with `pip install -e
+.` before starting the PyQt app. If Python or LaTeX tooling is missing, it stops
+with a readable message and waits for a key press.
+
 ## Tests
 
 ```bash

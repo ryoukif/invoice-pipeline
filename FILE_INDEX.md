@@ -2,6 +2,7 @@
 
 - `README.md`
 - `CONTRIBUTING.md`
+- `start_invoice_app.cmd`
 - `docs/README.md`
 - `docs/current_state.md`
 - `docs/architecture.md`

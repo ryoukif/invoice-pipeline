@@ -30,6 +30,7 @@ This document is the active snapshot of the repository.
 
 - CLI: `python -m app.cli --help`
 - UI: `python -m app.main`
+- Windows launcher: `start_invoice_app.cmd`
 - Tests: `python -m pytest`
 
 Default runtime paths:
