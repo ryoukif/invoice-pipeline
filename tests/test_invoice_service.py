@@ -69,6 +69,7 @@ def make_service(root: Path) -> InvoiceService:
     def tex_compiler(tex_path: Path, output_dir: Path) -> Path:
         pdf_path = output_dir / "invoice.pdf"
         pdf_path.write_bytes(b"%PDF-1.7\n")
+        (output_dir / "invoice.log").write_text("compiler log", encoding="utf-8")
         return pdf_path
 
     render_service = RenderService(
@@ -120,11 +121,23 @@ def test_finalization_creates_snapshot_pdf_and_final_record() -> None:
     assert result.snapshot.invoice.invoice_number == "2026-0001"
     assert result.tex_path.exists()
     assert result.pdf_path.exists()
-    assert result.pdf_path == root / "output" / "2026" / "2026-0001_muster_gmbh_co_kg.pdf"
+    archive_dir = root / "output" / "2026" / "2026-0001_muster_gmbh_co_kg"
+    assert result.archive_dir == archive_dir
+    assert result.pdf_path == archive_dir / "invoice.pdf"
+    assert result.snapshot_path == archive_dir / "invoice.json"
+    assert result.tex_path == archive_dir / "invoice.tex"
+    assert result.manifest_path == archive_dir / "manifest.json"
+    assert result.compile_log_path == archive_dir / "compile.log"
+    assert (archive_dir / "compile.log").exists()
     assert record is not None
     assert record.status is InvoiceStatus.FINAL
     assert record.invoice_number == "2026-0001"
     assert record.pdf_path == str(result.pdf_path)
+    assert record.tex_path == str(result.tex_path)
+    assert record.snapshot_path == str(result.snapshot_path)
+    assert record.archive_path == str(result.archive_dir)
+    assert record.manifest_path == str(result.manifest_path)
+    assert record.compile_log_path == str(archive_dir / "compile.log")
 
 
 def test_invoice_number_is_assigned_only_during_finalization() -> None:

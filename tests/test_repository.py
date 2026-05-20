@@ -85,7 +85,15 @@ def test_invoice_snapshot_can_be_saved_and_loaded() -> None:
     repository = InvoiceRepository(make_test_db_path())
     snapshot = make_snapshot()
 
-    invoice_id = repository.save(snapshot, pdf_path="output/2026/2026-0001.pdf")
+    invoice_id = repository.save(
+        snapshot,
+        pdf_path="output/2026/2026-0001/invoice.pdf",
+        tex_path="output/2026/2026-0001/invoice.tex",
+        snapshot_path="output/2026/2026-0001/invoice.json",
+        archive_path="output/2026/2026-0001",
+        manifest_path="output/2026/2026-0001/manifest.json",
+        compile_log_path="output/2026/2026-0001/compile.log",
+    )
     record = repository.get(invoice_id)
 
     assert record is not None
@@ -94,7 +102,12 @@ def test_invoice_snapshot_can_be_saved_and_loaded() -> None:
     assert record.customer_name == "Muster GmbH & Co. KG"
     assert record.issue_date == "2026-05-20"
     assert record.currency == "EUR"
-    assert record.pdf_path == "output/2026/2026-0001.pdf"
+    assert record.pdf_path == "output/2026/2026-0001/invoice.pdf"
+    assert record.tex_path == "output/2026/2026-0001/invoice.tex"
+    assert record.snapshot_path == "output/2026/2026-0001/invoice.json"
+    assert record.archive_path == "output/2026/2026-0001"
+    assert record.manifest_path == "output/2026/2026-0001/manifest.json"
+    assert record.compile_log_path == "output/2026/2026-0001/compile.log"
     assert record.finalized_at is not None
     assert record.snapshot.invoice.invoice_number == "2026-0001"
 
@@ -134,3 +147,41 @@ def test_drafts_without_invoice_number_do_not_collide() -> None:
 
     assert repository.get(first_id) is not None
     assert repository.get(second_id) is not None
+
+
+def test_initialize_database_adds_archive_columns_to_existing_database() -> None:
+    db_path = make_test_db_path()
+    with connect(db_path) as connection:
+        connection.executescript(
+            """
+            CREATE TABLE invoices (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                invoice_number TEXT UNIQUE,
+                status TEXT NOT NULL,
+                customer_name TEXT NOT NULL,
+                issue_date TEXT NOT NULL,
+                currency TEXT NOT NULL DEFAULT 'EUR',
+                snapshot_json TEXT NOT NULL,
+                pdf_path TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                finalized_at TEXT
+            );
+            """
+        )
+
+    initialize_database(db_path)
+
+    with connect(db_path) as connection:
+        columns = {
+            row["name"]
+            for row in connection.execute("PRAGMA table_info(invoices)").fetchall()
+        }
+
+    assert {
+        "tex_path",
+        "snapshot_path",
+        "archive_path",
+        "manifest_path",
+        "compile_log_path",
+    } <= columns

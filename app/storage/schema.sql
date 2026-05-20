@@ -16,6 +16,11 @@ CREATE TABLE IF NOT EXISTS invoices (
     currency TEXT NOT NULL DEFAULT 'EUR',
     snapshot_json TEXT NOT NULL,
     pdf_path TEXT,
+    tex_path TEXT,
+    snapshot_path TEXT,
+    archive_path TEXT,
+    manifest_path TEXT,
+    compile_log_path TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     finalized_at TEXT

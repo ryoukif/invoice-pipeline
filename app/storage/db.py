@@ -25,3 +25,21 @@ def initialize_database(db_path: Path = DEFAULT_DB_PATH) -> None:
     schema = SCHEMA_PATH.read_text(encoding="utf-8")
     with connect(db_path) as connection:
         connection.executescript(schema)
+        _ensure_invoice_columns(connection)
+
+
+def _ensure_invoice_columns(connection: sqlite3.Connection) -> None:
+    existing_columns = {
+        row["name"]
+        for row in connection.execute("PRAGMA table_info(invoices)").fetchall()
+    }
+    columns = {
+        "tex_path": "TEXT",
+        "snapshot_path": "TEXT",
+        "archive_path": "TEXT",
+        "manifest_path": "TEXT",
+        "compile_log_path": "TEXT",
+    }
+    for name, column_type in columns.items():
+        if name not in existing_columns:
+            connection.execute(f"ALTER TABLE invoices ADD COLUMN {name} {column_type}")

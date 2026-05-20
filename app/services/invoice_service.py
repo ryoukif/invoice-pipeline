@@ -27,8 +27,12 @@ class InvoiceServiceError(RuntimeError):
 class FinalizedInvoice:
     invoice_id: int
     snapshot: InvoiceSnapshot
+    archive_dir: Path
     tex_path: Path
     pdf_path: Path
+    snapshot_path: Path
+    manifest_path: Path
+    compile_log_path: Path | None = None
 
 
 class InvoiceService:
@@ -97,16 +101,35 @@ class InvoiceService:
 
         try:
             pdf_build_path = self.render_service.render_pdf(final_invoice)
-            archived_pdf_path = self.archive_service.store_final_pdf(final_invoice, pdf_build_path)
-            invoice_id = self.repository.save(snapshot, pdf_path=archived_pdf_path)
+            tex_build_path = self.render_service.tex_path_for(final_invoice)
+            compile_log_path = tex_build_path.parent / "invoice.log"
+            archive = self.archive_service.archive_final_invoice(
+                snapshot=snapshot,
+                pdf_path=pdf_build_path,
+                tex_path=tex_build_path,
+                compile_log_path=compile_log_path,
+            )
+            invoice_id = self.repository.save(
+                snapshot,
+                pdf_path=archive.pdf_path,
+                tex_path=archive.tex_path,
+                snapshot_path=archive.snapshot_path,
+                archive_path=archive.archive_dir,
+                manifest_path=archive.manifest_path,
+                compile_log_path=archive.compile_log_path,
+            )
         except Exception as exc:
             raise InvoiceServiceError(f"Could not finalize invoice {invoice_number}: {exc}") from exc
 
         return FinalizedInvoice(
             invoice_id=invoice_id,
             snapshot=snapshot,
-            tex_path=self.render_service.tex_path_for(final_invoice),
-            pdf_path=archived_pdf_path,
+            archive_dir=archive.archive_dir,
+            tex_path=archive.tex_path,
+            pdf_path=archive.pdf_path,
+            snapshot_path=archive.snapshot_path,
+            manifest_path=archive.manifest_path,
+            compile_log_path=archive.compile_log_path,
         )
 
     def rerender_pdf_from_snapshot(self, snapshot: InvoiceSnapshot) -> Path:
