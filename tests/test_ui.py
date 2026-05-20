@@ -195,6 +195,27 @@ def test_invoice_form_switches_to_english(qt_app: QApplication) -> None:
     assert form.payment_snippet_combo.itemText(0) == "Payment due in 14 days"
 
 
+def test_tax_identifier_details_are_tooltips(qt_app: QApplication) -> None:
+    form = InvoiceForm()
+
+    visible_labels = [label.text() for label, *_ in form._field_labels]
+
+    assert "Steuer-Nr." in visible_labels
+    assert "USt-IdNr." in visible_labels
+    assert all("über 250" not in text for text in visible_labels)
+    assert all("optional" not in text.lower() for text in visible_labels)
+    assert form.seller_tax_id.toolTip() == "Für Rechnungen über 250 EUR erforderlich."
+    assert form.seller_vat_id.toolTip() == "Optional."
+
+    form.set_language("en")
+
+    visible_labels = [label.text() for label, *_ in form._field_labels]
+    assert "Tax number" in visible_labels
+    assert "VAT ID" in visible_labels
+    assert form.seller_tax_id.toolTip() == "Required for invoices over EUR 250."
+    assert form.seller_vat_id.toolTip() == "Optional."
+
+
 def test_invoice_form_applies_tax_preset(qt_app: QApplication) -> None:
     form = InvoiceForm()
     form.item_model.setData(form.item_model.index(0, 1), "Beratung")

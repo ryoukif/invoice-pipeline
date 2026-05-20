@@ -208,8 +208,12 @@ class InvoiceForm(QWidget):
         self._refresh_party_presets()
         self._refresh_item_templates()
 
-        for label, key in self._field_labels:
+        for label, key, tooltip_key, tooltip_widget in self._field_labels:
             label.setText(self.tr_ui(key))
+            tooltip = self.tr_ui(tooltip_key) if tooltip_key else ""
+            label.setToolTip(tooltip)
+            if tooltip_widget is not None:
+                tooltip_widget.setToolTip(tooltip)
 
     def tr_ui(self, key: str) -> str:
         return translate(self.language, key)
@@ -324,7 +328,7 @@ class InvoiceForm(QWidget):
 
     def _seller_layout(self) -> QFormLayout:
         layout = QFormLayout()
-        self._field_labels: list[tuple[QLabel, str]] = []
+        self._field_labels: list[tuple[QLabel, str, str | None, QWidget | None]] = []
         preset_row = QHBoxLayout()
         preset_row.addWidget(self.seller_preset_combo, stretch=1)
         preset_row.addWidget(self.load_seller_button)
@@ -336,8 +340,8 @@ class InvoiceForm(QWidget):
         self._add_form_row(layout, "field_city", self.seller_city)
         self._add_form_row(layout, "field_country", self.seller_country)
         self._add_form_row(layout, "field_email", self.seller_email)
-        self._add_form_row(layout, "field_tax_id", self.seller_tax_id)
-        self._add_form_row(layout, "field_vat_id", self.seller_vat_id)
+        self._add_form_row(layout, "field_tax_id", self.seller_tax_id, "tooltip_tax_id")
+        self._add_form_row(layout, "field_vat_id", self.seller_vat_id, "tooltip_vat_id")
         self._add_form_row(layout, "field_iban", self.seller_iban)
         return layout
 
@@ -354,7 +358,7 @@ class InvoiceForm(QWidget):
         self._add_form_row(layout, "field_city", self.customer_city)
         self._add_form_row(layout, "field_country", self.customer_country)
         self._add_form_row(layout, "field_email", self.customer_email)
-        self._add_form_row(layout, "field_vat_id", self.customer_vat_id)
+        self._add_form_row(layout, "field_vat_id", self.customer_vat_id, "tooltip_vat_id")
         return layout
 
     def _invoice_layout(self) -> QFormLayout:
@@ -413,9 +417,16 @@ class InvoiceForm(QWidget):
         layout.addWidget(self.notes_edit)
         return page
 
-    def _add_form_row(self, layout: QFormLayout, key: str, field: QWidget | QLayout) -> None:
+    def _add_form_row(
+        self,
+        layout: QFormLayout,
+        key: str,
+        field: QWidget | QLayout,
+        tooltip_key: str | None = None,
+    ) -> None:
         label = QLabel()
-        self._field_labels.append((label, key))
+        tooltip_widget = field if isinstance(field, QWidget) else None
+        self._field_labels.append((label, key, tooltip_key, tooltip_widget))
         layout.addRow(label, field)
 
     def _tax_preset_selected(self) -> None:
