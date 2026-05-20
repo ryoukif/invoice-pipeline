@@ -3,7 +3,7 @@
 
 \documentclass[fontsize=10pt, parskip=half]{scrartcl}
 
-\usepackage[a4paper,left=22mm,right=22mm,top=18mm,bottom=20mm]{geometry}
+\usepackage[a4paper,left=25mm,right=20mm,top=20mm,bottom=20mm]{geometry}
 \usepackage{fontspec}
 \usepackage{polyglossia}
 \setmainlanguage{german}
@@ -14,6 +14,9 @@
 \usepackage{booktabs}
 \usepackage{array}
 \usepackage{graphicx}
+\usepackage[absolute,overlay]{textpos}
+\setlength{\TPHorizModule}{1mm}
+\setlength{\TPVertModule}{1mm}
 \usepackage{siunitx}
 \sisetup{locale=DE, detect-all=true}
 \usepackage{hyperref}
@@ -21,49 +24,19 @@
 
 \begin{document}
 
-\vspace*{6mm}
+\begin{textblock*}{85mm}(25mm,45mm)
+\scriptsize \VAR{ invoice.seller.return_address | latex }
+\vspace{6mm}
 
-\noindent
-\begin{minipage}[t]{0.46\linewidth}
-\vspace{0pt}
+\normalsize
 \textbf{\VAR{ invoice.customer.name | latex }}\\
 \BLOCK{ for line in invoice.customer.address_lines }
-\VAR{ line | latex }\\
+\VAR{ line | latex }\BLOCK{ if not loop.last }\\\BLOCK{ endif }
 \BLOCK{ endfor }
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.50\linewidth}
-\begin{minipage}[t]{0.62\linewidth}
-\vspace{0pt}
-\textbf{\VAR{ invoice.seller.name | latex }}\\
-\BLOCK{ for line in invoice.seller.address_lines }
-\VAR{ line | latex }\\
-\BLOCK{ endfor }
-\vspace{0.8em}
-\BLOCK{ if invoice.seller.phone }
-\noindent Tel.: \VAR{ invoice.seller.phone | latex }\\
-\BLOCK{ endif }
-\BLOCK{ if invoice.seller.email }
-\noindent E-Mail: \VAR{ invoice.seller.email | latex }
-\BLOCK{ endif }
-\end{minipage}
-\hfill
-\begin{minipage}[t]{0.32\linewidth}
-\vspace{0pt}
-\raggedleft
-\BLOCK{ if invoice.seller.logo_path }
-\includegraphics[width=\linewidth,height=22mm,keepaspectratio]{\VAR{ invoice.seller.logo_path | latex_path }}
-\BLOCK{ endif }
-\end{minipage}
-\end{minipage}
+\end{textblock*}
 
-\vspace{2em}
-
-{\sffamily\LARGE Rechnung}
-
-\vspace{1em}
-
-\begin{tabular}{@{}ll@{}}
+\begin{textblock*}{75mm}(125mm,50mm)
+\begin{tabularx}{\linewidth}{@{}l X@{}}
 Rechnungsnr.: & \VAR{ invoice.number | latex } \\
 Datum: & \VAR{ invoice.issue_date | date_de } \\
 \BLOCK{ if invoice.service_date }
@@ -72,9 +45,27 @@ Leistungsdatum: & \VAR{ invoice.service_date | date_de } \\
 \BLOCK{ if invoice.buyer_reference }
 Kundenreferenz: & \VAR{ invoice.buyer_reference | latex } \\
 \BLOCK{ endif }
-\end{tabular}
+\BLOCK{ if invoice.seller.phone }
+Tel.: & \VAR{ invoice.seller.phone | latex } \\
+\BLOCK{ endif }
+\BLOCK{ if invoice.seller.email }
+E-Mail: & \VAR{ invoice.seller.email | latex } \\
+\BLOCK{ endif }
+\end{tabularx}
+\end{textblock*}
 
-\vspace{2em}
+\BLOCK{ if invoice.seller.logo_path }
+\begin{textblock*}{35mm}(165mm,20mm)
+\raggedleft
+\includegraphics[width=35mm,height=22mm,keepaspectratio]{\VAR{ invoice.seller.logo_path | latex_path }}
+\end{textblock*}
+\BLOCK{ endif }
+
+\vspace*{82mm}
+
+{\sffamily\LARGE Rechnung}
+
+\vspace{1em}
 
 \begin{tabularx}{\linewidth}{@{}r X r r r r@{}}
 \toprule

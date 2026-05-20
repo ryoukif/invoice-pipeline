@@ -50,17 +50,19 @@ The renderer formats:
 - dates as German-style dates,
 - decimals and money values for German invoice output,
 - VAT rates as percentages,
-- address blocks from domain addresses.
+- address blocks and one-line return addresses from domain addresses,
 - local logo file paths for `graphicx` when a seller logo exists on disk.
 
 Free text such as names, addresses, item descriptions, notes, and payment terms
 is escaped. Template-owned LaTeX structure is not escaped.
 
-The active invoice template keeps the page header empty, places customer data
-left and seller data plus optional logo right, numbers line items with a
-running position column, highlights the final invoice amount, and prints a
-seller footer with address, contact, IBAN/BIC, and the seller tax number only
-when the EUR invoice amount is above the small-invoice threshold.
+The active invoice template keeps the page header empty and is oriented toward
+DIN 5008 Form B. It uses fixed millimeter-positioned zones for the 85 x 45 mm
+address field, the seller/invoice information block, and the optional logo.
+Line items use a running position column, the final invoice amount is
+highlighted, and the footer prints seller address, contact, IBAN/BIC, and the
+seller tax number only when the EUR invoice amount is above the small-invoice
+threshold.
 
 ## Compiler Behavior
 

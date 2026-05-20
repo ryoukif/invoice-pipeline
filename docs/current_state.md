@@ -32,9 +32,10 @@ This document is the active snapshot of the repository.
   required for EUR invoices above the EUR 250 small-invoice threshold.
 - Line-item entry supports service and goods positions, shows net and gross
   line totals, and uses a currency dropdown for the invoice currency.
-- The PDF template uses an empty page header, a two-column recipient/seller
-  opening block with optional seller logo, numbered line items, a highlighted
-  invoice total, and a multi-column seller footer with bank and tax details.
+- The PDF template uses an empty page header, DIN-5008-oriented Form B zones
+  for return address, recipient address, seller/invoice information, and
+  optional seller logo, plus numbered line items, a highlighted invoice total,
+  and a multi-column seller footer with bank and tax details.
 - The UI can persist seller/customer presets and editable line-item templates
   in SQLite, browse saved invoices with visible invoice numbers instead of
   relying on manual invoice IDs only, and switch, create, or back up database

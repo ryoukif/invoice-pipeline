@@ -91,6 +91,7 @@ def _party_context(
     return {
         "name": party.name,
         "address_lines": _address_lines(party.address),
+        "return_address": _return_address(party),
         "phone": party.phone,
         "email": party.email,
         "tax_id": party.tax_id,
@@ -108,6 +109,16 @@ def _address_lines(address: Address) -> list[str]:
         address.country,
     ]
     return [line for line in lines if line]
+
+
+def _return_address(party: Party) -> str:
+    lines = [
+        party.name,
+        party.address.street,
+        f"{party.address.postal_code} {party.address.city}",
+        party.address.country,
+    ]
+    return " · ".join(line for line in lines if line)
 
 
 def _item_type_label_de(item_type: str) -> str:

@@ -81,6 +81,7 @@ def test_build_invoice_context_contains_plain_template_data() -> None:
     invoice = context["invoice"]
     assert invoice["number"] == "2026-0001"
     assert invoice["seller"]["address_lines"] == ["Musterstrasse 1", "12345 Musterstadt", "DE"]
+    assert invoice["seller"]["return_address"] == "Beispiel Studio · Musterstrasse 1 · 12345 Musterstadt · DE"
     assert invoice["seller"]["phone"] == "+49 30 123456"
     assert invoice["seller"]["bic"] == "BYLADEM1001"
     assert invoice["seller_tax_id_required"] is True
@@ -107,6 +108,11 @@ def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
     rendered = render_invoice_tex(sample_invoice())
 
     assert r"\documentclass" in rendered
+    assert r"\usepackage[a4paper,left=25mm,right=20mm,top=20mm,bottom=20mm]{geometry}" in rendered
+    assert r"\usepackage[absolute,overlay]{textpos}" in rendered
+    assert r"\begin{textblock*}{85mm}(25mm,45mm)" in rendered
+    assert r"\begin{textblock*}{75mm}(125mm,50mm)" in rendered
+    assert "Beispiel Studio · Musterstrasse 1 · 12345 Musterstadt · DE" in rendered
     assert "Rechnungsnr.:" in rendered
     assert "2026-0001" in rendered
     assert r"Muster GmbH \& Co. KG\_\#\{\}" in rendered
@@ -120,7 +126,9 @@ def test_invoice_renders_to_tex_with_escaped_customer_text() -> None:
     assert "USt-IdNr.: DE123456789" not in rendered
     assert "BIC: BYLADEM1001" in rendered
     assert "Rechnungsbetrag:" in rendered
-    assert r"\noindent Tel.: +49 30 123456" in rendered
+    assert "Tel.: & +49 30 123456" in rendered
+    assert r"\noindent Tel.:" not in rendered
+    assert r"\hspace" not in rendered
     assert "MwSt. & Netto & Steuer & Brutto" not in rendered
     assert r"\VAR{" not in rendered
     assert r"\BLOCK{" not in rendered
@@ -172,6 +180,8 @@ def test_existing_seller_logo_path_renders_includegraphics() -> None:
     rendered = render_invoice_tex(invoice)
 
     assert r"\includegraphics" in rendered
+    assert r"\begin{textblock*}{35mm}(165mm,20mm)" in rendered
+    assert r"\includegraphics[width=35mm,height=22mm,keepaspectratio]" in rendered
     assert format_latex_path(logo_path) in rendered
 
 
