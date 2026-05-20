@@ -18,7 +18,7 @@ from app.domain.models import Invoice, InvoiceStatus
 from app.domain.presets import DEFAULT_ITEM_TEMPLATES, ItemTemplate
 from app.services.invoice_service import InvoiceServiceError
 from app.ui.invoice_form import InvoiceForm
-from app.ui.item_table_model import InvoiceItemTableModel
+from app.ui.item_table_model import InvoiceItemTableModel, normalize_decimal_input
 from app.ui.main_window import InvoiceBrowserDialog, MainWindow, _messages_from_exception
 from app.ui.presets import note_snippet_by_key, payment_snippet_by_key, tax_preset_by_key
 from app.ui.settings import UiSettings
@@ -85,6 +85,26 @@ def test_item_table_model_calculates_totals_before_description(qt_app: QApplicat
 
     assert model.data(model.index(0, 6), Qt.ItemDataRole.DisplayRole) == "300.00"
     assert model.data(model.index(0, 7), Qt.ItemDataRole.DisplayRole) == "357.00"
+
+
+def test_item_table_model_accepts_comma_decimal_inputs(qt_app: QApplication) -> None:
+    model = InvoiceItemTableModel()
+    model.add_empty_row()
+
+    model.setData(model.index(0, 1), "Beratung")
+    model.setData(model.index(0, 2), "1,5")
+    model.setData(model.index(0, 4), "10,50")
+    model.setData(model.index(0, 5), "0,19")
+
+    assert model.data(model.index(0, 6), Qt.ItemDataRole.DisplayRole) == "15.75"
+    assert model.data(model.index(0, 7), Qt.ItemDataRole.DisplayRole) == "18.74"
+    assert model.items_as_dicts()[0]["quantity"] == "1.5"
+    assert model.items_as_dicts()[0]["unit_price"] == "10.50"
+    assert model.items_as_dicts()[0]["vat_rate"] == "0.19"
+
+
+def test_decimal_input_helper_normalizes_comma_values() -> None:
+    assert normalize_decimal_input("12,50") == "12.50"
 
 
 def test_item_table_model_sets_unit_from_item_type(qt_app: QApplication) -> None:
@@ -194,6 +214,10 @@ def test_invoice_form_applies_payment_and_note_snippets(qt_app: QApplication) ->
 
     assert "30 Tagen" in form.payment_terms_edit.toPlainText()
     assert "Rückfragen" in form.notes_edit.toPlainText()
+
+    form.apply_payment_snippet(payment_snippet_by_key("payment_cash"))
+
+    assert "bar erhalten" in form.payment_terms_edit.toPlainText()
 
 
 def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> None:

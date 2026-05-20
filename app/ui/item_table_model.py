@@ -42,10 +42,10 @@ class InvoiceItemRow:
         return {
             "item_type": self.item_type,
             "description": self.description,
-            "quantity": self.quantity,
+            "quantity": normalize_decimal_input(self.quantity),
             "unit": self.unit,
-            "unit_price": self.unit_price,
-            "vat_rate": self.vat_rate,
+            "unit_price": normalize_decimal_input(self.unit_price),
+            "vat_rate": normalize_decimal_input(self.vat_rate),
         }
 
     def is_blank(self) -> bool:
@@ -266,9 +266,9 @@ def _line_gross_total(row: InvoiceItemRow) -> str:
 
 def _line_totals(row: InvoiceItemRow) -> tuple[Decimal, Decimal] | None:
     try:
-        quantity = _to_decimal(row.quantity)
-        unit_price = _to_decimal(row.unit_price)
-        vat_rate = _to_decimal(row.vat_rate)
+        quantity = decimal_from_user_input(row.quantity)
+        unit_price = decimal_from_user_input(row.unit_price)
+        vat_rate = decimal_from_user_input(row.vat_rate)
     except (InvalidOperation, ValueError):
         return None
     if quantity <= 0 or unit_price < 0 or vat_rate < 0:
@@ -278,12 +278,16 @@ def _line_totals(row: InvoiceItemRow) -> tuple[Decimal, Decimal] | None:
     return net_total, quantize_money(net_total + vat_amount)
 
 
-def _to_decimal(value: str) -> Decimal:
-    return Decimal(value.strip())
+def normalize_decimal_input(value: str) -> str:
+    return str(decimal_from_user_input(value))
+
+
+def decimal_from_user_input(value: str) -> Decimal:
+    return Decimal(value.strip().replace(",", "."))
 
 
 def _decimal_equals(value: str, expected: Decimal) -> bool:
     try:
-        return _to_decimal(value) == expected
+        return decimal_from_user_input(value) == expected
     except (InvalidOperation, ValueError):
         return False

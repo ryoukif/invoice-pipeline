@@ -79,6 +79,12 @@ PAYMENT_SNIPPETS = [
         label_en="Due immediately",
         text="Zahlbar sofort ohne Abzug.",
     ),
+    TextSnippet(
+        key="payment_cash",
+        label_de="Barzahlung",
+        label_en="Cash payment",
+        text="Betrag dankend bar erhalten.",
+    ),
 ]
 
 NOTE_SNIPPETS = [
