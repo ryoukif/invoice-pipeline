@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 from app.config import DATA_DIR
 from app.domain.models import Invoice, InvoiceSnapshot, InvoiceStatus
+from app.domain.presets import DEFAULT_ITEM_TEMPLATES, ItemTemplate
 from app.services.archive_service import ArchiveService
 from app.services.render_service import RenderService
 from app.storage.repositories import (
@@ -47,6 +48,7 @@ class InvoiceService:
         self.render_service = render_service
         self.archive_service = archive_service
         self.number_allocator = number_allocator
+        self.repository.ensure_item_templates(DEFAULT_ITEM_TEMPLATES)
 
     @classmethod
     def from_paths(
@@ -84,6 +86,44 @@ class InvoiceService:
 
     def list_invoices(self) -> list[InvoiceRecord]:
         return self.repository.list_all()
+
+    @property
+    def db_path(self) -> Path:
+        return self.repository.db_path
+
+    def list_seller_presets(self) -> list[dict[str, Any]]:
+        return self.repository.list_party_presets("seller")
+
+    def list_customer_presets(self) -> list[dict[str, Any]]:
+        return self.repository.list_party_presets("customer")
+
+    def save_seller_preset(self, party: dict[str, Any]) -> None:
+        self.repository.save_party_preset("seller", party)
+
+    def save_customer_preset(self, party: dict[str, Any]) -> None:
+        self.repository.save_party_preset("customer", party)
+
+    def list_item_templates(self) -> list[ItemTemplate]:
+        return self.repository.list_item_templates()
+
+    def save_item_template(self, template: ItemTemplate) -> None:
+        self.repository.save_item_template(template)
+
+    def delete_item_template(self, key: str) -> None:
+        self.repository.delete_item_template(key)
+
+    def migrate_presets_from_settings(
+        self,
+        seller_presets: list[dict[str, Any]],
+        customer_presets: list[dict[str, Any]],
+        item_templates: list[ItemTemplate],
+    ) -> None:
+        for seller in seller_presets:
+            self.save_seller_preset(seller)
+        for customer in customer_presets:
+            self.save_customer_preset(customer)
+        for template in item_templates:
+            self.save_item_template(template)
 
     def finalize_invoice(self, draft_invoice: Invoice) -> FinalizedInvoice:
         if draft_invoice.status is not InvoiceStatus.DRAFT:

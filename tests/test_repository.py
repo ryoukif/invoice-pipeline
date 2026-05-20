@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 
 from app.domain.models import Invoice, InvoiceSnapshot
+from app.domain.presets import ItemTemplate
 from app.storage.db import connect, initialize_database
 from app.storage.repositories import InvoiceRepository
 
@@ -78,7 +79,51 @@ def test_initialize_database_creates_schema() -> None:
             ).fetchall()
         }
 
-    assert {"schema_migrations", "invoices", "invoice_sequences"} <= tables
+    assert {
+        "schema_migrations",
+        "invoices",
+        "invoice_sequences",
+        "party_presets",
+        "item_templates",
+    } <= tables
+
+
+def test_party_presets_are_saved_by_role() -> None:
+    repository = InvoiceRepository(make_test_db_path())
+    party = {
+        "name": "Muster GmbH",
+        "address": {
+            "street": "Kundenweg 5",
+            "postal_code": "54321",
+            "city": "Kundenstadt",
+            "country": "DE",
+        },
+    }
+
+    repository.save_party_preset("customer", party)
+
+    assert repository.list_party_presets("customer") == [party]
+    assert repository.list_party_presets("seller") == []
+
+
+def test_item_templates_are_saved_and_deleted() -> None:
+    repository = InvoiceRepository(make_test_db_path())
+    template = ItemTemplate(
+        key="sketch_sw",
+        label="Sketch s/w 15 EUR",
+        item_type="service",
+        description="Sketch s/w",
+        quantity="1.0",
+        unit="h",
+        unit_price="15.00",
+        vat_rate="0.19",
+    )
+
+    repository.save_item_template(template)
+    assert repository.list_item_templates() == [template]
+
+    repository.delete_item_template("sketch_sw")
+    assert repository.list_item_templates() == []
 
 
 def test_invoice_snapshot_can_be_saved_and_loaded() -> None:

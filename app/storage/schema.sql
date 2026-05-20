@@ -31,6 +31,29 @@ CREATE TABLE IF NOT EXISTS invoice_sequences (
     last_number INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS party_presets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    role TEXT NOT NULL CHECK (role IN ('seller', 'customer')),
+    name TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(role, name)
+);
+
+CREATE TABLE IF NOT EXISTS item_templates (
+    key TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    item_type TEXT NOT NULL CHECK (item_type IN ('service', 'goods')),
+    description TEXT NOT NULL,
+    quantity TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    unit_price TEXT NOT NULL,
+    vat_rate TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_invoices_invoice_number
     ON invoices (invoice_number);
 
@@ -42,3 +65,6 @@ CREATE INDEX IF NOT EXISTS idx_invoices_issue_date
 
 CREATE INDEX IF NOT EXISTS idx_invoices_status
     ON invoices (status);
+
+CREATE INDEX IF NOT EXISTS idx_party_presets_role_name
+    ON party_presets (role, name);

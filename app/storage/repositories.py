@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 from pathlib import Path
 
 from app.domain.invoice_numbering import format_invoice_number
 from app.domain.models import InvoiceSnapshot, InvoiceStatus
+from app.domain.presets import ItemTemplate
 from app.storage.db import connect, initialize_database
 
 
@@ -130,6 +133,102 @@ class InvoiceRepository:
 
         return [_record_from_row(row) for row in rows]
 
+    def list_party_presets(self, role: str) -> list[dict[str, Any]]:
+        _validate_party_role(role)
+        with connect(self.db_path) as connection:
+            rows = connection.execute(
+                """
+                SELECT payload_json
+                FROM party_presets
+                WHERE role = ?
+                ORDER BY name COLLATE NOCASE
+                """,
+                (role,),
+            ).fetchall()
+        return [json.loads(row["payload_json"]) for row in rows]
+
+    def save_party_preset(self, role: str, party: dict[str, Any]) -> None:
+        _validate_party_role(role)
+        name = str(party.get("name", "")).strip()
+        if not name:
+            return
+        timestamp = _utc_now()
+        payload_json = json.dumps(party, ensure_ascii=False)
+        with connect(self.db_path) as connection:
+            connection.execute(
+                """
+                INSERT INTO party_presets (role, name, payload_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(role, name) DO UPDATE SET
+                    payload_json = excluded.payload_json,
+                    updated_at = excluded.updated_at
+                """,
+                (role, name, payload_json, timestamp, timestamp),
+            )
+
+    def list_item_templates(self) -> list[ItemTemplate]:
+        with connect(self.db_path) as connection:
+            rows = connection.execute(
+                """
+                SELECT key, label, item_type, description, quantity, unit, unit_price, vat_rate
+                FROM item_templates
+                ORDER BY label COLLATE NOCASE
+                """,
+            ).fetchall()
+        return [_item_template_from_row(row) for row in rows]
+
+    def save_item_template(self, template: ItemTemplate) -> None:
+        timestamp = _utc_now()
+        with connect(self.db_path) as connection:
+            connection.execute(
+                """
+                INSERT INTO item_templates (
+                    key,
+                    label,
+                    item_type,
+                    description,
+                    quantity,
+                    unit,
+                    unit_price,
+                    vat_rate,
+                    created_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET
+                    label = excluded.label,
+                    item_type = excluded.item_type,
+                    description = excluded.description,
+                    quantity = excluded.quantity,
+                    unit = excluded.unit,
+                    unit_price = excluded.unit_price,
+                    vat_rate = excluded.vat_rate,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    template.key,
+                    template.label,
+                    template.item_type,
+                    template.description,
+                    template.quantity,
+                    template.unit,
+                    template.unit_price,
+                    template.vat_rate,
+                    timestamp,
+                    timestamp,
+                ),
+            )
+
+    def delete_item_template(self, key: str) -> None:
+        with connect(self.db_path) as connection:
+            connection.execute("DELETE FROM item_templates WHERE key = ?", (key,))
+
+    def ensure_item_templates(self, templates: list[ItemTemplate]) -> None:
+        if self.list_item_templates():
+            return
+        for template in templates:
+            self.save_item_template(template)
+
 
 def save_invoice_snapshot(
     db_path: Path,
@@ -195,6 +294,24 @@ def _record_from_row(row: sqlite3.Row) -> InvoiceRecord:
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         finalized_at=row["finalized_at"],
+    )
+
+
+def _validate_party_role(role: str) -> None:
+    if role not in {"seller", "customer"}:
+        raise ValueError(f"Unsupported party preset role: {role}")
+
+
+def _item_template_from_row(row: sqlite3.Row) -> ItemTemplate:
+    return ItemTemplate(
+        key=row["key"],
+        label=row["label"],
+        item_type=row["item_type"],
+        description=row["description"],
+        quantity=row["quantity"],
+        unit=row["unit"],
+        unit_price=row["unit_price"],
+        vat_rate=row["vat_rate"],
     )
 
 

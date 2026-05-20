@@ -15,6 +15,11 @@ future e-invoice mapping scaffold.
 - `InvoiceSnapshot`
 - `InvoiceStatus`
 
+SQLite also stores UI-editable business presets:
+
+- party presets for sellers and customers,
+- line-item templates for recurring goods or services.
+
 ## Invoice Fields
 
 `Invoice` currently contains:
@@ -90,6 +95,14 @@ The invoice groups VAT totals by `vat_rate` and exposes the result through
 
 When `calculated_totals` is omitted, it is filled from the invoice totals during
 validation.
+
+## Persistence Split
+
+Local `QSettings` is reserved for machine/user preferences such as UI language,
+finalization confirmation, selected database path, last file dialog path, and
+the last selected line-item template. Customers, seller profiles, line-item
+templates, invoices, invoice numbers, snapshots, and statuses are stored in
+SQLite.
 
 ## E-Invoice Readiness
 

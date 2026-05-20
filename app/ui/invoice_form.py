@@ -32,6 +32,7 @@ from app.domain.models import Invoice
 from app.ui.i18n import DEFAULT_LANGUAGE, normalize_language, translate
 from app.ui.item_table_model import InvoiceItemTableModel
 from app.ui.presets import (
+    DEFAULT_ITEM_TEMPLATES,
     ItemTemplate,
     NOTE_SNIPPETS,
     PAYMENT_SNIPPETS,
@@ -57,10 +58,12 @@ class InvoiceForm(QWidget):
         self,
         language: str = DEFAULT_LANGUAGE,
         ui_settings: UiSettings | None = None,
+        preset_store: object | None = None,
     ) -> None:
         super().__init__()
         self.language = normalize_language(language)
         self.ui_settings = ui_settings or UiSettings()
+        self.preset_store = preset_store
         self.item_model = InvoiceItemTableModel(language=language)
         self._build_ui()
         self.add_item()
@@ -284,6 +287,7 @@ class InvoiceForm(QWidget):
         self.apply_item_template_button = QPushButton()
         self.save_item_template_button = QPushButton()
         self.delete_item_template_button = QPushButton()
+        self.item_template_combo.currentIndexChanged.connect(self._item_template_selected)
         self.apply_item_template_button.clicked.connect(self._apply_selected_item_template)
         self.save_item_template_button.clicked.connect(self._save_selected_item_template)
         self.delete_item_template_button.clicked.connect(self._delete_selected_item_template)
@@ -428,8 +432,14 @@ class InvoiceForm(QWidget):
         if isinstance(key, str):
             self.apply_note_snippet(note_snippet_by_key(key))
 
+    def _item_template_selected(self) -> None:
+        key = self.item_template_combo.currentData()
+        if isinstance(key, str):
+            self.ui_settings.set_last_item_template_key(key)
+
     def _save_current_seller(self) -> None:
-        self.ui_settings.save_seller_preset(self.seller_data())
+        if hasattr(self.preset_store, "save_seller_preset"):
+            self.preset_store.save_seller_preset(self.seller_data())
         self._refresh_party_presets()
 
     def _load_selected_seller(self) -> None:
@@ -438,7 +448,8 @@ class InvoiceForm(QWidget):
             self._apply_seller_data(data)
 
     def _save_current_customer(self) -> None:
-        self.ui_settings.save_customer_preset(self.customer_data())
+        if hasattr(self.preset_store, "save_customer_preset"):
+            self.preset_store.save_customer_preset(self.customer_data())
         self._refresh_party_presets()
 
     def _load_selected_customer(self) -> None:
@@ -466,13 +477,14 @@ class InvoiceForm(QWidget):
             unit_price=values["unit_price"],
             vat_rate=values["vat_rate"],
         )
-        self.ui_settings.save_item_template(template)
+        if hasattr(self.preset_store, "save_item_template"):
+            self.preset_store.save_item_template(template)
         self._refresh_item_templates(template.key)
 
     def _delete_selected_item_template(self) -> None:
         key = self.item_template_combo.currentData()
-        if isinstance(key, str):
-            self.ui_settings.delete_item_template(key)
+        if isinstance(key, str) and hasattr(self.preset_store, "delete_item_template"):
+            self.preset_store.delete_item_template(key)
             self._refresh_item_templates()
 
     def _apply_seller_data(self, data: dict[str, Any]) -> None:
@@ -510,7 +522,7 @@ class InvoiceForm(QWidget):
         key = self.item_template_combo.currentData()
         if not isinstance(key, str):
             return None
-        for template in self.ui_settings.item_templates():
+        for template in self._item_templates():
             if template.key == key:
                 return template
         return None
@@ -539,20 +551,38 @@ class InvoiceForm(QWidget):
         self._set_combo_labels(self.note_snippet_combo, NOTE_SNIPPETS)
 
     def _refresh_party_presets(self) -> None:
-        self._set_party_combo(self.seller_preset_combo, self.ui_settings.seller_presets())
-        self._set_party_combo(self.customer_preset_combo, self.ui_settings.customer_presets())
+        self._set_party_combo(self.seller_preset_combo, self._seller_presets())
+        self._set_party_combo(self.customer_preset_combo, self._customer_presets())
 
     def _refresh_item_templates(self, current_key: str | None = None) -> None:
-        current_key = current_key or self.item_template_combo.currentData()
+        current_key = current_key or self.ui_settings.last_item_template_key() or self.item_template_combo.currentData()
         self.item_template_combo.blockSignals(True)
         self.item_template_combo.clear()
         current_index = 0
-        for index, template in enumerate(self.ui_settings.item_templates()):
+        for index, template in enumerate(self._item_templates()):
             self.item_template_combo.addItem(template.label, template.key)
             if template.key == current_key:
                 current_index = index
         self.item_template_combo.setCurrentIndex(current_index)
+        selected_key = self.item_template_combo.currentData()
+        if isinstance(selected_key, str):
+            self.ui_settings.set_last_item_template_key(selected_key)
         self.item_template_combo.blockSignals(False)
+
+    def _seller_presets(self) -> list[dict[str, Any]]:
+        if hasattr(self.preset_store, "list_seller_presets"):
+            return self.preset_store.list_seller_presets()
+        return []
+
+    def _customer_presets(self) -> list[dict[str, Any]]:
+        if hasattr(self.preset_store, "list_customer_presets"):
+            return self.preset_store.list_customer_presets()
+        return []
+
+    def _item_templates(self) -> list[ItemTemplate]:
+        if hasattr(self.preset_store, "list_item_templates"):
+            return self.preset_store.list_item_templates()
+        return DEFAULT_ITEM_TEMPLATES
 
     def _set_combo_labels(self, combo: QComboBox, values: list[TaxPreset] | list[TextSnippet]) -> None:
         current_key = combo.currentData()

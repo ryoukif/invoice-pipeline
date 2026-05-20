@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from PyQt6.QtCore import Qt
@@ -9,6 +10,7 @@ from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QHeaderView,
     QHBoxLayout,
     QMainWindow,
@@ -35,10 +37,15 @@ class MainWindow(QMainWindow):
         ui_settings: UiSettings | None = None,
     ) -> None:
         super().__init__()
-        self.service = service or InvoiceService.from_paths()
         self.ui_settings = ui_settings or UiSettings()
+        self.service = service or InvoiceService.from_paths(db_path=self.ui_settings.database_path())
+        self._migrate_legacy_settings()
         self.language = self.ui_settings.language()
-        self.form = InvoiceForm(language=self.language, ui_settings=self.ui_settings)
+        self.form = InvoiceForm(
+            language=self.language,
+            ui_settings=self.ui_settings,
+            preset_store=self.service,
+        )
         self.load_draft_button = QPushButton()
         self.save_draft_button = QPushButton()
         self.preview_button = QPushButton()
@@ -122,11 +129,86 @@ class MainWindow(QMainWindow):
         self.finalize_button.clicked.connect(self.finalize_invoice)
         self.load_draft_button.clicked.connect(self.load_draft)
         self.confirm_finalize_action.toggled.connect(self.ui_settings.set_confirm_finalize)
+        self.save_database_action.triggered.connect(self.save_database_as)
+        self.open_database_action.triggered.connect(self.open_database)
+        self.new_database_action.triggered.connect(self.create_database)
+
+    def save_database_as(self) -> None:
+        target = self._select_database_save_path(self.tr_ui("database_save_title"))
+        if target is None:
+            return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.resolve() != self.service.db_path.resolve():
+            shutil.copy2(self.service.db_path, target)
+        self.ui_settings.set_last_storage_path(target.parent)
+        QMessageBox.information(
+            self,
+            self.tr_ui("database_success_title"),
+            self.tr_ui("database_saved_message").format(db_path=target),
+        )
+
+    def open_database(self) -> None:
+        db_path = self._select_database_open_path(self.tr_ui("database_open_title"))
+        if db_path is None:
+            return
+        self._switch_database(db_path)
+        QMessageBox.information(
+            self,
+            self.tr_ui("database_success_title"),
+            self.tr_ui("database_opened_message").format(db_path=db_path),
+        )
+
+    def create_database(self) -> None:
+        db_path = self._select_database_save_path(self.tr_ui("database_new_title"))
+        if db_path is None:
+            return
+        self._switch_database(db_path)
+        QMessageBox.information(
+            self,
+            self.tr_ui("database_success_title"),
+            self.tr_ui("database_created_message").format(db_path=db_path),
+        )
 
     def _show_error(self, exc: Exception) -> None:
         messages = _messages_from_exception(exc)
         self.form.show_errors(messages)
         QMessageBox.warning(self, self.tr_ui("dialog_error"), "\n".join(messages))
+
+    def _switch_database(self, db_path: Path) -> None:
+        self.service = InvoiceService.from_paths(db_path=db_path)
+        self.ui_settings.set_database_path(db_path)
+        self._migrate_legacy_settings()
+        self.form.preset_store = self.service
+        self.form.retranslate()
+
+    def _migrate_legacy_settings(self) -> None:
+        if not hasattr(self.service, "migrate_presets_from_settings"):
+            return
+        sellers = self.ui_settings.legacy_seller_presets()
+        customers = self.ui_settings.legacy_customer_presets()
+        templates = self.ui_settings.legacy_item_templates()
+        if not sellers and not customers and not templates:
+            return
+        self.service.migrate_presets_from_settings(sellers, customers, templates)
+        self.ui_settings.clear_legacy_presets()
+
+    def _select_database_save_path(self, title: str) -> Path | None:
+        selected, _ = QFileDialog.getSaveFileName(
+            self,
+            title,
+            str(self.ui_settings.last_storage_path() / "invoice_pipeline.db"),
+            "Database files (*.db *.sqlite);;All files (*)",
+        )
+        return Path(selected) if selected else None
+
+    def _select_database_open_path(self, title: str) -> Path | None:
+        selected, _ = QFileDialog.getOpenFileName(
+            self,
+            title,
+            str(self.ui_settings.last_storage_path()),
+            "Database files (*.db *.sqlite);;All files (*)",
+        )
+        return Path(selected) if selected else None
 
     def _central_widget(self) -> QWidget:
         widget = QWidget()
@@ -145,6 +227,14 @@ class MainWindow(QMainWindow):
         return layout
 
     def _build_menus(self) -> None:
+        self.database_menu = self.menuBar().addMenu("")
+        self.save_database_action = QAction("", self)
+        self.open_database_action = QAction("", self)
+        self.new_database_action = QAction("", self)
+        self.database_menu.addAction(self.save_database_action)
+        self.database_menu.addAction(self.open_database_action)
+        self.database_menu.addAction(self.new_database_action)
+
         self.options_menu = self.menuBar().addMenu("")
         self.language_menu = self.options_menu.addMenu("")
         self.language_action_group = QActionGroup(self)
@@ -185,6 +275,10 @@ class MainWindow(QMainWindow):
         self.save_draft_button.setText(self.tr_ui("action_save_draft"))
         self.preview_button.setText(self.tr_ui("action_preview_pdf"))
         self.finalize_button.setText(self.tr_ui("action_finalize"))
+        self.database_menu.setTitle(self.tr_ui("database_menu"))
+        self.save_database_action.setText(self.tr_ui("database_save_copy"))
+        self.open_database_action.setText(self.tr_ui("database_open"))
+        self.new_database_action.setText(self.tr_ui("database_new"))
         self.options_menu.setTitle(self.tr_ui("options_menu"))
         self.language_menu.setTitle(self.tr_ui("language_menu"))
         self.german_action.setText(self.tr_ui("language_german"))
@@ -331,9 +425,7 @@ def _item_field_label(field: str) -> str:
 
 
 def create_main_window(db_path: Path | None = None) -> MainWindow:
-    service = (
-        InvoiceService.from_paths(db_path=db_path)
-        if db_path is not None
-        else InvoiceService.from_paths()
-    )
-    return MainWindow(service=service)
+    settings = UiSettings()
+    if db_path is not None:
+        settings.set_database_path(db_path)
+    return MainWindow(ui_settings=settings)

@@ -9,7 +9,8 @@ This document is the active snapshot of the repository.
 - Decimal-based money handling with explicit rejection of float inputs for
   money-related fields.
 - SQLite storage with schema initialization, lightweight migration for archive
-  columns, invoice snapshot persistence, and yearly invoice number sequences.
+  columns, invoice snapshot persistence, yearly invoice number sequences,
+  party presets, and line-item templates.
 - Transactional invoice number allocation in `YYYY-NNNN` format.
 - Jinja2-based LaTeX rendering with custom LaTeX-friendly delimiters and
   escaping helpers.
@@ -25,9 +26,10 @@ This document is the active snapshot of the repository.
   the payment page.
 - Line-item entry supports service and goods positions, shows net and gross
   line totals, and uses a currency dropdown for the invoice currency.
-- The UI can persist seller/customer presets, apply editable line-item
-  templates, and browse saved invoices with visible invoice numbers instead of
-  relying on manual invoice IDs only.
+- The UI can persist seller/customer presets and editable line-item templates
+  in SQLite, browse saved invoices with visible invoice numbers instead of
+  relying on manual invoice IDs only, and switch, create, or back up database
+  files from the menu.
 - CLI workflows for database initialization, sample draft creation, rendering,
   rendering fallback to TeX, and invoice listing.
 - Neutral e-invoice mapping scaffold in `app/einvoice`.
@@ -58,6 +60,9 @@ Default runtime paths:
   logic, SQL access, or direct rendering internals.
 - `app/einvoice` maps domain invoices into a neutral context only. It does not
   generate or validate compliant e-invoice payloads.
+- `QSettings` stores local UI/application preferences such as language,
+  finalize confirmation, last database path, last storage path, and the last
+  selected line-item template. Business data belongs in SQLite.
 
 ## Known Limits
 

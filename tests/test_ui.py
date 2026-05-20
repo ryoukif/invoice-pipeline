@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from app import __version__
 from app.domain.models import Invoice, InvoiceStatus
+from app.domain.presets import DEFAULT_ITEM_TEMPLATES, ItemTemplate
 from app.services.invoice_service import InvoiceServiceError
 from app.ui.invoice_form import InvoiceForm
 from app.ui.item_table_model import InvoiceItemTableModel
@@ -197,7 +198,8 @@ def test_invoice_form_applies_payment_and_note_snippets(qt_app: QApplication) ->
 
 def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> None:
     settings = make_ui_settings()
-    form = InvoiceForm(ui_settings=settings)
+    store = FakePresetStore()
+    form = InvoiceForm(ui_settings=settings, preset_store=store)
     form.customer_name.setText("Neue Kundin")
     form.customer_street.setText("Neue Straße 1")
     form.customer_postal_code.setText("10115")
@@ -214,7 +216,8 @@ def test_invoice_form_saves_and_loads_party_presets(qt_app: QApplication) -> Non
 
 def test_invoice_form_applies_and_saves_item_templates(qt_app: QApplication) -> None:
     settings = make_ui_settings()
-    form = InvoiceForm(ui_settings=settings)
+    store = FakePresetStore()
+    form = InvoiceForm(ui_settings=settings, preset_store=store)
 
     form.item_template_combo.setCurrentIndex(form.item_template_combo.findData("sketch_sw"))
     form.apply_item_template_button.click()
@@ -226,7 +229,7 @@ def test_invoice_form_applies_and_saves_item_templates(qt_app: QApplication) -> 
     form.item_model.setData(form.item_model.index(0, 4), "25.00")
     form.save_item_template_button.click()
 
-    assert any(template.description == "Farbskizze" for template in settings.item_templates())
+    assert any(template.description == "Farbskizze" for template in store.list_item_templates())
 
 
 def test_invoice_form_tax_combo_applies_immediately_and_notes_once(qt_app: QApplication) -> None:
@@ -266,6 +269,10 @@ def test_main_window_owns_workflow_actions(qt_app: QApplication) -> None:
     assert window.save_draft_button.text() == "Entwurf speichern"
     assert window.preview_button.text() == "PDF-Vorschau erzeugen"
     assert window.finalize_button.text() == "Finalisieren"
+    assert window.database_menu.title() == "Datenbank"
+    assert window.save_database_action.text() == "Speichern unter"
+    assert window.open_database_action.text() == "Laden"
+    assert window.new_database_action.text() == "Neu erstellen"
     assert not hasattr(window.form, "save_draft_button")
 
 
@@ -414,3 +421,43 @@ class FakeInvoiceService:
     def load_invoice(self, invoice_id: int) -> object:
         self.calls.append("load_invoice")
         return {"invoice_id": invoice_id}
+
+    def list_seller_presets(self) -> list[dict[str, object]]:
+        return []
+
+    def list_customer_presets(self) -> list[dict[str, object]]:
+        return []
+
+    def list_item_templates(self) -> list[ItemTemplate]:
+        return list(DEFAULT_ITEM_TEMPLATES)
+
+
+class FakePresetStore:
+    def __init__(self) -> None:
+        self.sellers: list[dict[str, object]] = []
+        self.customers: list[dict[str, object]] = []
+        self.templates = list(DEFAULT_ITEM_TEMPLATES)
+
+    def list_seller_presets(self) -> list[dict[str, object]]:
+        return self.sellers
+
+    def list_customer_presets(self) -> list[dict[str, object]]:
+        return self.customers
+
+    def save_seller_preset(self, party: dict[str, object]) -> None:
+        self.sellers = [item for item in self.sellers if item.get("name") != party.get("name")]
+        self.sellers.append(party)
+
+    def save_customer_preset(self, party: dict[str, object]) -> None:
+        self.customers = [item for item in self.customers if item.get("name") != party.get("name")]
+        self.customers.append(party)
+
+    def list_item_templates(self) -> list[ItemTemplate]:
+        return self.templates
+
+    def save_item_template(self, template: ItemTemplate) -> None:
+        self.templates = [item for item in self.templates if item.key != template.key]
+        self.templates.append(template)
+
+    def delete_item_template(self, key: str) -> None:
+        self.templates = [item for item in self.templates if item.key != key]

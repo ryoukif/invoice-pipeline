@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from app.domain.models import Invoice, InvoiceSnapshot, InvoiceStatus
+from app.domain.presets import ItemTemplate
 from app.services.archive_service import ArchiveService
 from app.services.invoice_service import InvoiceService, InvoiceServiceError
 from app.services.render_service import RenderService
@@ -110,6 +111,63 @@ def test_list_and_load_invoice_records() -> None:
 
     assert [record.id for record in records] == [invoice_id]
     assert loaded.customer.name == "Muster GmbH & Co. KG"
+
+
+def test_service_manages_presets_in_database() -> None:
+    service = make_service(make_test_dir())
+    party = {
+        "name": "Neue Kundin",
+        "address": {
+            "street": "Neue Straße 1",
+            "postal_code": "10115",
+            "city": "Berlin",
+            "country": "DE",
+        },
+    }
+    template = ItemTemplate(
+        key="custom_sketch",
+        label="Sketch 25 EUR",
+        item_type="service",
+        description="Sketch",
+        quantity="1.0",
+        unit="h",
+        unit_price="25.00",
+        vat_rate="0.19",
+    )
+
+    service.save_customer_preset(party)
+    service.save_item_template(template)
+
+    assert service.list_customer_presets() == [party]
+    assert template in service.list_item_templates()
+
+
+def test_service_migrates_legacy_settings_presets() -> None:
+    service = make_service(make_test_dir())
+    seller = {
+        "name": "Atelier",
+        "address": {
+            "street": "Studio 1",
+            "postal_code": "12345",
+            "city": "Kunststadt",
+            "country": "DE",
+        },
+    }
+    template = ItemTemplate(
+        key="legacy_template",
+        label="Legacy Template",
+        item_type="goods",
+        description="Print",
+        quantity="1.0",
+        unit="Stk.",
+        unit_price="15.00",
+        vat_rate="0.19",
+    )
+
+    service.migrate_presets_from_settings([seller], [], [template])
+
+    assert service.list_seller_presets() == [seller]
+    assert template in service.list_item_templates()
 
 
 def test_save_draft_rejects_final_invoice() -> None:
